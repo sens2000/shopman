@@ -84,12 +84,12 @@ public class ar201_Controller {
             StringBuilder sql = new StringBuilder(
                 "SELECT c.custcd, c.custname, a.IPDATE, a.MJPNO, d.SEQ," +
                 "       j.makecust, j.brand, j.jepmnm, j.jepmcd," +
-                "       ISNULL(j.inprice, 0) AS JINPRICE," +   // 제품입고가 (마스터)
-                "       ISNULL(j.price, 0)   AS JPRICE," +     // 정가 (마스터)
-                "       ISNULL(d.price, 0)   AS IPPRICE," +    // 입고가 (전표)
-                "       ISNULL(d.qty, 0)     AS QTY," +        // 수량
-                "       ISNULL(d.amt, 0)     AS AMT," +        // 금액
-                "       ISNULL(d.pack, 0)    AS PACK" +        // 서비스
+                "       IFNULL(j.inprice, 0) AS JINPRICE," +   // 제품입고가 (마스터)
+                "       IFNULL(j.price, 0)   AS JPRICE," +     // 정가 (마스터)
+                "       IFNULL(d.price, 0)   AS IPPRICE," +    // 입고가 (전표)
+                "       IFNULL(d.qty, 0)     AS QTY," +        // 수량
+                "       IFNULL(d.amt, 0)     AS AMT," +        // 금액
+                "       IFNULL(d.pack, 0)    AS PACK" +        // 서비스
                 "  FROM IP01_MST a, IP01_DTL d, SHOP_JEPM_MST j, CUST_MST c" +
                 " WHERE a.IP01KEY = d.IP01KEY" +
                 "   AND d.JEPMKEY = j.JEPMKEY" +

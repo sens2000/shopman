@@ -74,8 +74,8 @@ public class ar603_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             // 사용 중인 직원 먼저
             r.put("staff", jdbc.query(
-                "SELECT name FROM user_info WHERE shopno = :shop AND ISNULL(name, '') <> ''" +
-                " ORDER BY CASE WHEN ISNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p,
+                "SELECT name FROM user_info WHERE shopno = :shop AND IFNULL(name, '') <> ''" +
+                " ORDER BY CASE WHEN IFNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p,
                 new RowMapper<String>() {
                     public String mapRow(ResultSet rs, int i) throws SQLException { return trim(rs.getString(1)); }
                 }));
@@ -113,7 +113,7 @@ public class ar603_Controller {
             String sql =
                 "SELECT g.makecust, g.inamt, g.saleamt, g.priceamt, g.saleqty, g.custcnt," +
                 "       g.buyamt, g.buyprice, g.buyqty," +
-                "       ISNULL(( SELECT SUM(ISNULL(sj.saleprice, 0) * ISNULL(sj.jego, 0))" +
+                "       IFNULL(( SELECT SUM(IFNULL(sj.saleprice, 0) * IFNULL(sj.jego, 0))" +
                 "                  FROM shop_jepm_mst sj" +
                 "                 WHERE sj.shopno   = :shop" +
                 "                   AND sj.makecust = g.makecust ), 0) AS salejego" +   // 현재 재고 × 판매가 (인덱스 사용)
@@ -124,10 +124,10 @@ public class ar603_Controller {
                 "           FROM (" +
                 // 판매
                 "                 SELECT j.makecust AS makecust," +
-                "                        SUM(ISNULL(d.inprice, 0)   * ISNULL(d.qty, 0)) AS inamt," +
-                "                        SUM(ISNULL(d.saleprice, 0) * ISNULL(d.qty, 0)) AS saleamt," +
-                "                        SUM(ISNULL(j.price, 0)     * ISNULL(d.qty, 0)) AS priceamt," +
-                "                        SUM(ISNULL(d.qty, 0)) AS saleqty," +
+                "                        SUM(IFNULL(d.inprice, 0)   * IFNULL(d.qty, 0)) AS inamt," +
+                "                        SUM(IFNULL(d.saleprice, 0) * IFNULL(d.qty, 0)) AS saleamt," +
+                "                        SUM(IFNULL(j.price, 0)     * IFNULL(d.qty, 0)) AS priceamt," +
+                "                        SUM(IFNULL(d.qty, 0)) AS saleqty," +
                 "                        0 AS custcnt, 0 AS buyamt, 0 AS buyprice, 0 AS buyqty" +
                 "                   FROM mc20_mst a" +
                 "                        JOIN mc20_dtl d      ON a.mc20key = d.mc20key" +
@@ -146,9 +146,9 @@ public class ar603_Controller {
                 "                 UNION ALL" +
                 // 매입 (판매자와 무관)
                 "                 SELECT j.makecust, 0, 0, 0, 0, 0," +
-                "                        SUM(ISNULL(d.amt, 0))," +
-                "                        SUM(ISNULL(j.price, 0) * ISNULL(d.qty, 0))," +
-                "                        SUM(ISNULL(d.qty, 0))" +
+                "                        SUM(IFNULL(d.amt, 0))," +
+                "                        SUM(IFNULL(j.price, 0) * IFNULL(d.qty, 0))," +
+                "                        SUM(IFNULL(d.qty, 0))" +
                 "                   FROM ip01_mst b" +
                 "                        JOIN ip01_dtl d      ON b.ip01key = d.ip01key" +
                 "                        JOIN shop_jepm_mst j ON d.jepmkey = j.jepmkey" +

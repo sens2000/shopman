@@ -84,7 +84,7 @@ public class ai018_Controller {
                                     @RequestParam(value = "useOnly", defaultValue = "N") String useOnly,
                                     HttpSession session) {
         try {
-            StringBuilder sql = new StringBuilder("SELECT TOP " + (MAX_ROWS + 1) + SELECT_COLS + FROM_JOIN + " WHERE j.SHOPNO = :grp");
+            StringBuilder sql = new StringBuilder("SELECT" + SELECT_COLS + FROM_JOIN + " WHERE j.SHOPNO = :grp");
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("grp", groupNo(session))
                 .addValue("shop", shopNo(session));
@@ -93,8 +93,8 @@ public class ai018_Controller {
             like(sql, p, "j.JEPMNM", "name", name);
             like(sql, p, "j.JEPMCD", "code", code);
             like(sql, p, "j.OLDBAR", "bar", barcode);
-            if ("Y".equals(useOnly)) sql.append(" AND ISNULL(j.CHK, 'Y') = 'Y'");
-            sql.append(" ORDER BY j.BRAND, j.JEPMNM");
+            if ("Y".equals(useOnly)) sql.append(" AND IFNULL(j.CHK, 'Y') = 'Y'");
+            sql.append(" ORDER BY j.BRAND, j.JEPMNM LIMIT " + (MAX_ROWS + 1));
 
             List<Map<String, Object>> rows = jdbc.query(sql.toString(), p, JEPM_MAPPER);
             Map<String, Object> r = new LinkedHashMap<String, Object>();
@@ -115,7 +115,7 @@ public class ai018_Controller {
 
     private static final String SELECT_COLS =
         " j.JEPMKEY, j.JEPMCD, j.OLDBAR, j.MAKECUST, j.BRAND, j.JEPMNM, j.PRICE, j.INPRICE, j.SALEPRICE, j.PRDATE, j.CHK," +
-        " ISNULL(g.JEGO, 0) AS JEGO";
+        " IFNULL(g.JEGO, 0) AS JEGO";
 
     /** 재고 : 로그인 매장(SHOP_JEGO.SHOPNO = 세션 SHOPNO) */
     private static final String FROM_JOIN =
@@ -179,7 +179,7 @@ public class ai018_Controller {
                 p.addValue("key", grp + jepmcd);
                 jdbc.update(
                     "INSERT INTO SHOP_JEPM_MST (JEPMKEY, SHOPNO, JEPMCD, OLDBAR, MAKECUST, BRAND, JEPMNM, PRICE, INPRICE, SALEPRICE, PRDATE, CHK) " +
-                    "VALUES (:key, :grp, :cd, :bar, :maker, :brand, :name, :price, :in, :sale, DATEFORMAT(GETDATE(), 'YYYYMMDD'), :chk)", p);
+                    "VALUES (:key, :grp, :cd, :bar, :maker, :brand, :name, :price, :in, :sale, DATE_FORMAT(NOW(), '%Y%m%d'), :chk)", p);
                 logger.info("ai018 new: " + grp + " " + jepmcd + " " + name + " (by " + userId(session) + ")");
             } else {
                 if (!exists) throw new IllegalArgumentException("제품을 찾을 수 없습니다. (" + jepmcd + ")");

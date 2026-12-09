@@ -77,11 +77,11 @@ public class ar405_Controller {
                 "       SUM(x.INPRICE   * x.Q) AS INPRICEAMT," +    // 매입가 금액
                 "       SUM(x.PRICE     * x.Q) AS PRICEAMT," +      // 정가 금액
                 "       SUM(x.SALEPRICE * x.Q) AS SALEPRICEAMT" +   // 판매가 금액
-                "  FROM ( SELECT ISNULL(j.makecust, '') AS MAKECUST," +
-                "                ISNULL(j.price, 0)     AS PRICE," +
-                "                ISNULL(j.inprice, 0)   AS INPRICE," +
-                "                ISNULL(j.saleprice, 0) AS SALEPRICE," +
-                "                ISNULL(j.jego, 0) + ISNULL(tt.JEGO, 0) AS Q" +    // 기준일 재고
+                "  FROM ( SELECT IFNULL(j.makecust, '') AS MAKECUST," +
+                "                IFNULL(j.price, 0)     AS PRICE," +
+                "                IFNULL(j.inprice, 0)   AS INPRICE," +
+                "                IFNULL(j.saleprice, 0) AS SALEPRICE," +
+                "                IFNULL(j.jego, 0) + IFNULL(tt.JEGO, 0) AS Q" +    // 기준일 재고
                 "           FROM SHOP_JEPM_MST j" +
                 "                LEFT OUTER JOIN" +
                 "                ( SELECT t.JEPMKEY, SUM(t.QTY) AS JEGO" +

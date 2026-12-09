@@ -80,12 +80,12 @@ public class ar402_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT j.makecust, j.brand, j.jepmcd, j.jepmnm," +
-                "       ISNULL(j.inprice, 0) AS INPRICE," +      // 매입가
-                "       ISNULL(j.jego, 0)    AS JEGO," +         // 현재고
-                "       ISNULL(s.saleqty, 0) AS SALEQTY" +       // 기간 판매수량
+                "       IFNULL(j.inprice, 0) AS INPRICE," +      // 매입가
+                "       IFNULL(j.jego, 0)    AS JEGO," +         // 현재고
+                "       IFNULL(s.saleqty, 0) AS SALEQTY" +       // 기간 판매수량
                 "  FROM SHOP_JEPM_MST j" +
                 "       LEFT OUTER JOIN" +
-                "       ( SELECT d.jepmkey, SUM(ISNULL(d.qty, 0)) AS saleqty" +
+                "       ( SELECT d.jepmkey, SUM(IFNULL(d.qty, 0)) AS saleqty" +
                 "           FROM mc20_mst a JOIN mc20_dtl d ON a.mc20key = d.mc20key" +
                 "          WHERE a.shopno = :shop" +
                 "            AND a.kind IN ('매출', '직판')" +      // 반품(마이너스 수량)도 KIND = '매출' 로 같이 빠짐
@@ -93,7 +93,7 @@ public class ar402_Controller {
                 "          GROUP BY d.jepmkey ) s ON s.jepmkey = j.jepmkey" +
                 " WHERE j.shopno = :shop" +
                 "   AND j.sys = 'N'" +
-                "   AND ( ISNULL(j.jego, 0) <> 0 OR ISNULL(s.saleqty, 0) <> 0 )");
+                "   AND ( IFNULL(j.jego, 0) <> 0 OR IFNULL(s.saleqty, 0) <> 0 )");
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shopNo(session)).addValue("f", f).addValue("t", t);
 

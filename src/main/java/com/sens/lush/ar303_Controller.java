@@ -85,28 +85,28 @@ public class ar303_Controller {
 
             MapSqlParameterSource p = new MapSqlParameterSource().addValue("shop", shop).addValue("f", f).addValue("t", t);
             String mgrCond = "";
-            if (!isEmpty(manager)) { mgrCond = " AND member.manager LIKE :manager"; p.addValue("manager", "%" + manager.trim() + "%"); }
+            if (!isEmpty(manager)) { mgrCond = " AND `member`.manager LIKE :manager"; p.addValue("manager", "%" + manager.trim() + "%"); }
 
             // ---- 등급별 매출
             String sql =
-                "SELECT " + (byManager ? "t.manager, " : "") + "t.member," +
+                "SELECT " + (byManager ? "t.manager, " : "") + "t.`member`," +
                 "       SUM(t.inamt) AS INAMT, SUM(t.amt) AS AMT, SUM(t.cash) AS CASH, SUM(t.card) AS CARD, SUM(t.sale) AS SALE," +
                 "       COUNT(*) AS VISIT, COUNT(DISTINCT t.memno) AS MEMCNT" +
-                "  FROM (SELECT ISNULL(member.manager, '') AS manager," +
-                "               (IF SUBSTRING(mc20_mst.memno, 7, 6) = '999999' THEN '기타' ELSE member.member ENDIF) AS member," +
+                "  FROM (SELECT IFNULL(`member`.manager, '') AS manager," +
+                "               (CASE WHEN SUBSTRING(mc20_mst.memno, 7, 6) = '999999' THEN '기타' ELSE `member`.`member` END) AS `member`," +
                 "               mc20_mst.memno," +
-                "               ISNULL(mc20_mst.inamt, 0) AS inamt," +
-                "               ISNULL(mc20_mst.amt, 0) - ISNULL(mc20_mst.bonususe, 0) - ISNULL(mc20_mst.saleamt, 0) AS amt," +
-                "               ISNULL(mc20_mst.cashamt, 0) AS cash," +
-                "               ISNULL(mc20_mst.cardamt, 0) AS card," +
-                "               ISNULL(mc20_mst.saleamt, 0) + ISNULL(mc20_mst.saeunamt, 0) + ISNULL(mc20_mst.bonususe, 0) AS sale" +
-                "          FROM mc20_mst, member" +
-                "         WHERE mc20_mst.memno = member.memno" + mgrCond +
+                "               IFNULL(mc20_mst.inamt, 0) AS inamt," +
+                "               IFNULL(mc20_mst.amt, 0) - IFNULL(mc20_mst.bonususe, 0) - IFNULL(mc20_mst.saleamt, 0) AS amt," +
+                "               IFNULL(mc20_mst.cashamt, 0) AS cash," +
+                "               IFNULL(mc20_mst.cardamt, 0) AS card," +
+                "               IFNULL(mc20_mst.saleamt, 0) + IFNULL(mc20_mst.saeunamt, 0) + IFNULL(mc20_mst.bonususe, 0) AS sale" +
+                "          FROM mc20_mst, `member`" +
+                "         WHERE mc20_mst.memno = `member`.memno" + mgrCond +
                 "           AND mc20_mst.chdate BETWEEN :f AND :t" +
                 "           AND mc20_mst.kind = '매출'" +
                 "           AND mc20_mst.shopno = :shop) t" +
-                (byManager ? " GROUP BY t.manager, t.member ORDER BY t.manager, t.member"
-                           : " GROUP BY t.member ORDER BY t.member");
+                (byManager ? " GROUP BY t.manager, t.`member` ORDER BY t.manager, t.`member`"
+                           : " GROUP BY t.`member` ORDER BY t.`member`");
             List<Map<String, Object>> rows = jdbc.query(sql, p, new RowMapper<Map<String, Object>>() {
                 public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
                     Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -125,7 +125,7 @@ public class ar303_Controller {
 
             // ---- 등급별 총회원수 (사용 회원)
             final Map<String, Long> tot = new HashMap<String, Long>();
-            jdbc.query("SELECT member, COUNT(*) AS CNT FROM member WHERE shopno = :shop AND chk = 'Y' GROUP BY member",
+            jdbc.query("SELECT `member`, COUNT(*) AS CNT FROM `member` WHERE shopno = :shop AND chk = 'Y' GROUP BY `member`",
                 p, new RowMapper<Object>() {
                     public Object mapRow(ResultSet rs, int i) throws SQLException { tot.put(trim(rs.getString("member")), rs.getLong("CNT")); return null; }
                 });

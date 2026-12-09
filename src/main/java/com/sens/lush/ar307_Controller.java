@@ -83,7 +83,7 @@ public class ar307_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             r.put("grades", jdbc.query(
                 "SELECT DISTINCT TRIM(CODENM) FROM CODE_MST WHERE CODEGU = '등급' AND SHOPNO = :shop" +
-                " AND ISNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
+                " AND IFNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -105,7 +105,7 @@ public class ar307_Controller {
             String where;
             if (!digits.isEmpty() && digits.length() == key.replaceAll("[\\s-]", "").length()) {
                 if (digits.length() < 3) throw new IllegalArgumentException("전화번호는 3자리 이상 입력하세요.");
-                where = "REPLACE(ISNULL(handno, ''), '-', '') LIKE :q";
+                where = "REPLACE(IFNULL(handno, ''), '-', '') LIKE :q";
                 p.addValue("q", "%" + digits + "%");
             } else {
                 where = "name LIKE :q";
@@ -113,7 +113,7 @@ public class ar307_Controller {
             }
             // 최대 건수는 결과를 읽으면서 끊음 (MEMBER_MAX + 1 건까지 읽어 "더 있음" 판단)
             List<Map<String, Object>> rows = jdbc.query(
-                "SELECT memno, name, handno, member, manager FROM member" +
+                "SELECT memno, name, handno, `member`, manager FROM `member`" +
                 " WHERE shopno = :shop AND " + where +
                 " ORDER BY name, handno", p, new ResultSetExtractor<List<Map<String, Object>>>() {
                     public List<Map<String, Object>> extractData(ResultSet rs) throws SQLException {
@@ -163,13 +163,13 @@ public class ar307_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT j.makecust, j.brand, j.jepmnm, j.jepmcd," +
-                "       ISNULL(j.price, 0) AS PRICE," +
-                "       ISNULL(j.jego, 0)  AS JEGO," +
-                "       SUM(IF ISNULL(d.saleprice, 0) <> 0 THEN ISNULL(d.qty, 0) ELSE 0 ENDIF) AS QTY," +    // 수량
-                "       SUM(IF ISNULL(d.saleprice, 0) =  0 THEN ISNULL(d.qty, 0) ELSE 0 ENDIF) AS SVCQTY," + // 서비스
-                "       SUM(ISNULL(d.saleprice, 0) * ISNULL(d.qty, 0)) AS AMT," +                            // 판매
-                "       SUM(ISNULL(d.inprice, 0)   * ISNULL(d.qty, 0)) AS INAMT" +                           // 원가
-                "  FROM MC20_MST a, MC20_DTL d, SHOP_JEPM_MST j, member m" +
+                "       IFNULL(j.price, 0) AS PRICE," +
+                "       IFNULL(j.jego, 0)  AS JEGO," +
+                "       SUM(CASE WHEN IFNULL(d.saleprice, 0) <> 0 THEN IFNULL(d.qty, 0) ELSE 0 END) AS QTY," +    // 수량
+                "       SUM(CASE WHEN IFNULL(d.saleprice, 0) =  0 THEN IFNULL(d.qty, 0) ELSE 0 END) AS SVCQTY," + // 서비스
+                "       SUM(IFNULL(d.saleprice, 0) * IFNULL(d.qty, 0)) AS AMT," +                            // 판매
+                "       SUM(IFNULL(d.inprice, 0)   * IFNULL(d.qty, 0)) AS INAMT" +                           // 원가
+                "  FROM MC20_MST a, MC20_DTL d, SHOP_JEPM_MST j, `member` m" +
                 " WHERE a.MEMNO   = m.memno" +
                 "   AND a.CJPNO   = d.CJPNO" +
                 "   AND d.JEPMKEY = j.JEPMKEY" +
@@ -187,7 +187,7 @@ public class ar307_Controller {
             like(sql, p, "j.makecust", "makecust", makecust);
             like(sql, p, "j.brand",    "brand",    brand);
             like(sql, p, "j.jepmnm",   "jepmnm",   jepmnm);
-            if (!isEmpty(grade)) { sql.append(" AND m.member = :grade"); p.addValue("grade", grade.trim()); }
+            if (!isEmpty(grade)) { sql.append(" AND m.`member` = :grade"); p.addValue("grade", grade.trim()); }
             if (!isEmpty(memno)) { sql.append(" AND m.memno = :memno");  p.addValue("memno", memno.trim()); }
 
             sql.append(" GROUP BY j.makecust, j.brand, j.jepmnm, j.jepmcd, j.price, j.jego" +

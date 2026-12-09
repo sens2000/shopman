@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -75,7 +74,7 @@ public class ai201_Controller {
     private static final String CUST_TO   = "900000";
 
     /** IP01_MST 등록일·시간 : DB 서버 시각 기준 PRDATE(yyyymmdd), PRTIME(hhnn) */
-    private static final String PR_DATE_TIME = " DATEFORMAT(GETDATE(), 'YYYYMMDD'), DATEFORMAT(GETDATE(), 'HHNN')";
+    private static final String PR_DATE_TIME = " DATE_FORMAT(NOW(), '%Y%m%d'), DATE_FORMAT(NOW(), '%H%i')";
 
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcTemplate plain;
@@ -116,16 +115,16 @@ public class ai201_Controller {
                 .addValue("kw", "%" + kw + "%");
             return ok(jdbc.query(SELECT_CUST +
                 " WHERE SHOPNO = :shop " +
-                "   AND ISNULL(JIKPAN, 'N') = 'N' AND ENDCHK = 'Y'" +
+                "   AND IFNULL(JIKPAN, 'N') = 'N' AND ENDCHK = 'Y'" +
                 "   AND CUSTNAME LIKE :kw" +
-                " ORDER BY CUSTNAME", p, CUST_MAPPER));
+                " ORDER BY CUSTNAME LIMIT 30", p, CUST_MAPPER));
         } catch (Exception e) {
             return fail(e);
         }
     }
 
     private static final String SELECT_CUST =
-        "SELECT TOP 30 CUSTKEY, CUSTCD, CUSTNAME, TELNO, MANNM, CUSTNMHP, SAADDR, MIBULAMT, SOPOST FROM CUST_MST";
+        "SELECT CUSTKEY, CUSTCD, CUSTNAME, TELNO, MANNM, CUSTNMHP, SAADDR, MIBULAMT, SOPOST FROM CUST_MST";
 
     private static final RowMapper<Map<String, Object>> CUST_MAPPER = new RowMapper<Map<String, Object>>() {
         public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
@@ -407,7 +406,7 @@ public class ai201_Controller {
                                     HttpSession session) {
         try {
             StringBuilder sql = new StringBuilder(
-                "SELECT TOP 2000 a.IP01KEY, a.IPDATE, a.MJPNO, a.CUSTCD, c.CUSTNAME, c.TELNO, c.MANNM, c.CUSTNMHP, c.MIBULAMT," +
+                "SELECT a.IP01KEY, a.IPDATE, a.MJPNO, a.CUSTCD, c.CUSTNAME, c.TELNO, c.MANNM, c.CUSTNMHP, c.MIBULAMT," +
                 "       a.AMT, a.CASHAMT, a.SALEAMT, a.REMK, a.PRUSER, a.PRTIME, a.CASHNO" +
                 "  FROM IP01_MST a" +
                 "  LEFT OUTER JOIN CUST_MST c ON c.SHOPNO = a.SHOPNO AND c.CUSTCD = a.CUSTCD" +
@@ -416,14 +415,14 @@ public class ai201_Controller {
                 .addValue("shop", shopNo(session))
                 .addValue("from", from.replace("-", ""))
                 .addValue("to", to.replace("-", ""));
-            if ("WEB".equals(kind)) sql.append(" AND ISNULL(a.CASHNO, '') = 'WEB'");
-            else if ("매입".equals(kind)) sql.append(" AND ISNULL(a.CASHNO, '') <> 'WEB'");
+            if ("WEB".equals(kind)) sql.append(" AND IFNULL(a.CASHNO, '') = 'WEB'");
+            else if ("매입".equals(kind)) sql.append(" AND IFNULL(a.CASHNO, '') <> 'WEB'");
             if (!isEmpty(keyword)) {
                 String kw = keyword.trim();
                 sql.append(" AND c.CUSTNAME LIKE :kw");
                 p.addValue("kw", "%" + kw + "%");
             }
-            sql.append(" ORDER BY a.IPDATE DESC, a.IP01KEY DESC");
+            sql.append(" ORDER BY a.IPDATE DESC, a.IP01KEY DESC LIMIT 2000");
             return ok(jdbc.query(sql.toString(), p, new RowMapper<Map<String, Object>>() {
                 public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
                     String pt = trim(rs.getString("PRTIME"));
@@ -499,12 +498,12 @@ public class ai201_Controller {
                 .addValue("code", kw)
                 .addValue("kw", "%" + kw + "%");
             List<Map<String, Object>> list = jdbc.query(SELECT_JEPM +
-                " WHERE j.SHOPNO = :grp AND j.CHK = 'Y' AND j.JEPMCD = :code", p, JEPM_MAPPER);
+                " WHERE j.SHOPNO = :grp AND j.CHK = 'Y' AND j.JEPMCD = :code LIMIT 50", p, JEPM_MAPPER);
             if (list.isEmpty()) {
                 list = jdbc.query(SELECT_JEPM +
                     " WHERE j.SHOPNO = :grp AND j.CHK = 'Y'" +
                     "   AND (j.JEPMNM LIKE :kw OR j.BRAND LIKE :kw OR j.JEPMCD LIKE :kw)" +
-                    " ORDER BY j.BRAND, j.JEPMNM", p, JEPM_MAPPER);
+                    " ORDER BY j.BRAND, j.JEPMNM LIMIT 50", p, JEPM_MAPPER);
             }
             return ok(list);
         } catch (Exception e) {
@@ -514,7 +513,7 @@ public class ai201_Controller {
 
     /** LASTIN = 같은 매장·제품의 가장 최근 입고전표(IP01KEY 최대) 입고단가 */
     private static final String SELECT_JEPM =
-        "SELECT TOP 50 j.JEPMKEY, j.JEPMCD, j.BRAND, j.JEPMNM, j.PRICE, j.INPRICE," +
+        "SELECT j.JEPMKEY, j.JEPMCD, j.BRAND, j.JEPMNM, j.PRICE, j.INPRICE," +
         "       (SELECT MAX(d.PRICE) FROM IP01_DTL d" +
         "         WHERE d.SHOPNO = :shop AND d.JEPMCD = j.JEPMCD" +
         "           AND d.IP01KEY = (SELECT MAX(d2.IP01KEY) FROM IP01_DTL d2 WHERE d2.SHOPNO = :shop AND d2.JEPMCD = j.JEPMCD)) AS LASTIN" +
@@ -600,7 +599,7 @@ public class ai201_Controller {
 
         // ---- 거래처 미불금 = 미불금 + 입고금액 - 지급금 - 할인
         long diff = amt - cash - disc;
-        j.update("UPDATE CUST_MST SET MIBULAMT = ISNULL(MIBULAMT, 0) + :diff WHERE SHOPNO = :shop AND CUSTCD = :cd",
+        j.update("UPDATE CUST_MST SET MIBULAMT = IFNULL(MIBULAMT, 0) + :diff WHERE SHOPNO = :shop AND CUSTCD = :cd",
             new MapSqlParameterSource().addValue("diff", diff).addValue("shop", shop).addValue("cd", custcd));
         long bal = toLong(loadCust(j, shop, custcd).get("MIBULAMT"));
 
@@ -675,7 +674,7 @@ public class ai201_Controller {
         // ---- 미불금 : 기존 전표분을 빼고 새 전표분을 더함
         long oldDiff = toLong(old.get("AMT")) - toLong(old.get("CASHAMT")) - toLong(old.get("SALEAMT"));
         long newDiff = amt - cash - disc;
-        j.update("UPDATE CUST_MST SET MIBULAMT = ISNULL(MIBULAMT, 0) + :d WHERE SHOPNO = :shop AND CUSTCD = :cd",
+        j.update("UPDATE CUST_MST SET MIBULAMT = IFNULL(MIBULAMT, 0) + :d WHERE SHOPNO = :shop AND CUSTCD = :cd",
             new MapSqlParameterSource().addValue("d", newDiff - oldDiff).addValue("shop", shop).addValue("cd", custcd));
         long bal = toLong(loadCust(j, shop, custcd).get("MIBULAMT"));
 
@@ -718,7 +717,7 @@ public class ai201_Controller {
         j.update("DELETE FROM IP01_MST WHERE IP01KEY = :key AND SHOPNO = :shop", kp);
 
         long oldDiff = toLong(old.get("AMT")) - toLong(old.get("CASHAMT")) - toLong(old.get("SALEAMT"));
-        j.update("UPDATE CUST_MST SET MIBULAMT = ISNULL(MIBULAMT, 0) - :d WHERE SHOPNO = :shop AND CUSTCD = :cd",
+        j.update("UPDATE CUST_MST SET MIBULAMT = IFNULL(MIBULAMT, 0) - :d WHERE SHOPNO = :shop AND CUSTCD = :cd",
             new MapSqlParameterSource().addValue("d", oldDiff).addValue("shop", shop).addValue("cd", custcd));
         long bal = toLong(loadCust(j, shop, custcd).get("MIBULAMT"));
 
@@ -808,7 +807,7 @@ public class ai201_Controller {
         MapSqlParameterSource p = new MapSqlParameterSource()
             .addValue("shop", shop).addValue("cd", jepmcd.trim()).addValue("d", delta)
             .addValue("jepmkey", jepmkey == null ? "" : jepmkey.trim());   // SHOP_JEPM_MST.JEPMKEY
-        int cnt = j.update("UPDATE SHOP_JEGO SET JEGO = ISNULL(JEGO, 0) + :d WHERE SHOPNO = :shop AND JEPMCD = :cd", p);
+        int cnt = j.update("UPDATE SHOP_JEGO SET JEGO = IFNULL(JEGO, 0) + :d WHERE SHOPNO = :shop AND JEPMCD = :cd", p);
         if (cnt == 0) j.update("INSERT INTO SHOP_JEGO (SHOPNO, JEPMCD, JEPMKEY, JEGO) VALUES (:shop, :cd, :jepmkey, :d)", p);
     }
 
@@ -833,26 +832,23 @@ public class ai201_Controller {
     private interface TxWork { Map<String, Object> run(NamedParameterJdbcTemplate j); }
 
     /**
-     * jConnect + SQL Anywhere : setAutoCommit(false) 를 쓰면 jConnect 메타데이터 테이블이 없어서 오류(JZ0SJ)
-     * → 한 커넥션에서 BEGIN TRANSACTION / COMMIT / ROLLBACK 을 SQL 로 직접 실행
+     * MySQL : 한 커넥션에서 setAutoCommit(false) → commit / rollback
      */
     private Map<String, Object> inTx(final TxWork work) {
         return plain.execute(new ConnectionCallback<Map<String, Object>>() {
             public Map<String, Object> doInConnection(Connection con) throws SQLException {
                 NamedParameterJdbcTemplate one = noMeta(new NamedParameterJdbcTemplate(new SingleConnectionDataSource(con, true)));
-                Statement st = con.createStatement();
+                boolean auto = con.getAutoCommit();
+                con.setAutoCommit(false);
                 try {
-                    st.execute("BEGIN TRANSACTION");
-                    try {
-                        Map<String, Object> r = work.run(one);
-                        st.execute("COMMIT TRANSACTION");
-                        return r;
-                    } catch (RuntimeException e) {
-                        try { st.execute("ROLLBACK TRANSACTION"); } catch (SQLException ignore) { logger.error("ai201 rollback 실패", ignore); }
-                        throw e;
-                    }
+                    Map<String, Object> r = work.run(one);
+                    con.commit();
+                    return r;
+                } catch (RuntimeException e) {
+                    try { con.rollback(); } catch (SQLException ignore) { logger.error("ai201 rollback 실패", ignore); }
+                    throw e;
                 } finally {
-                    st.close();
+                    con.setAutoCommit(auto);
                 }
             }
         });

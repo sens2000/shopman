@@ -74,11 +74,11 @@ public class ar302_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             r.put("grades", jdbc.query(
                 "SELECT DISTINCT TRIM(CODENM) FROM CODE_MST WHERE CODEGU = '등급' AND SHOPNO = :shop" +
-                " AND ISNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));   // 같은 등급이 여러 줄 있어도 한 번만
+                " AND IFNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));   // 같은 등급이 여러 줄 있어도 한 번만
             // 사용 중인 직원 먼저
             r.put("staff", jdbc.query(
-                "SELECT name FROM user_info WHERE shopno = :shop AND ISNULL(name, '') <> ''" +
-                " ORDER BY CASE WHEN ISNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p, one));
+                "SELECT name FROM user_info WHERE shopno = :shop AND IFNULL(name, '') <> ''" +
+                " ORDER BY CASE WHEN IFNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -102,14 +102,14 @@ public class ar302_Controller {
             if (f.compareTo(t) > 0) throw new IllegalArgumentException("시작일이 종료일보다 늦습니다.");
 
             StringBuilder sql = new StringBuilder(
-                "SELECT m.manager, m.memno, m.name, m.member, m.handno, m.sms," +
-                "       ISNULL(SUM(ISNULL(a.CASHAMT, 0) + ISNULL(a.CARDAMT, 0)), 0) AS AMT," +   // 매출 = 현금 + 카드
-                "       ISNULL(SUM(a.CASHAMT), 0)  AS CASH," +
-                "       ISNULL(SUM(a.CARDAMT), 0)  AS CARD," +
-                "       ISNULL(SUM(a.BONUSUSE), 0) AS BONUS," +
-                "       ISNULL(SUM(a.SALEAMT), 0)  AS SALE," +
-                "       ISNULL(SUM(a.VISITCNT), 0) AS QTY" +
-                "  FROM member m, MC20_MST a" +
+                "SELECT m.manager, m.memno, m.name, m.`member`, m.handno, m.sms," +
+                "       IFNULL(SUM(IFNULL(a.CASHAMT, 0) + IFNULL(a.CARDAMT, 0)), 0) AS AMT," +   // 매출 = 현금 + 카드
+                "       IFNULL(SUM(a.CASHAMT), 0)  AS CASH," +
+                "       IFNULL(SUM(a.CARDAMT), 0)  AS CARD," +
+                "       IFNULL(SUM(a.BONUSUSE), 0) AS BONUS," +
+                "       IFNULL(SUM(a.SALEAMT), 0)  AS SALE," +
+                "       IFNULL(SUM(a.VISITCNT), 0) AS QTY" +
+                "  FROM `member` m, MC20_MST a" +
                 " WHERE a.MEMNO = m.memno" +
                 "   AND a.SHOPNO = :shop AND m.shopno = :shop" +       // 로그인 매장만
                 "   AND m.chk = 'Y'" +
@@ -118,10 +118,10 @@ public class ar302_Controller {
                 .addValue("shop", shopNo(session)).addValue("f", f).addValue("t", t);
             // 선택한 항목만 조건 추가 (비워 두면 전체)
             if (!isEmpty(manager)) { sql.append(" AND m.manager LIKE :manager"); p.addValue("manager", "%" + manager.trim() + "%"); }   // 담당 : 일부만 입력해도 검색
-            if (!isEmpty(grade))   { sql.append(" AND m.member = :grade");    p.addValue("grade", grade.trim()); }
+            if (!isEmpty(grade))   { sql.append(" AND m.`member` = :grade");    p.addValue("grade", grade.trim()); }
             if (!isEmpty(pruser))  { sql.append(" AND a.PRUSER = :pruser");   p.addValue("pruser", pruser.trim()); }
-            sql.append(" GROUP BY m.manager, m.memno, m.name, m.member, m.handno, m.sms" +
-                       " ORDER BY m.member, m.manager, m.name");
+            sql.append(" GROUP BY m.manager, m.memno, m.name, m.`member`, m.handno, m.sms" +
+                       " ORDER BY m.`member`, m.manager, m.name");
 
             List<Map<String, Object>> rows = jdbc.query(sql.toString(), p, new RowMapper<Map<String, Object>>() {
                 public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {

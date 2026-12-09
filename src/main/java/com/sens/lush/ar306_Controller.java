@@ -82,10 +82,10 @@ public class ar306_Controller {
             if (!d.matches("\\d{1,4}") || Integer.parseInt(d) < 1) throw new IllegalArgumentException("재방문일은 1 이상 숫자로 입력하세요.");
             int revisitDays = Integer.parseInt(d);   // 숫자만 확인했으므로 SQL 에 그대로 넣어도 안전
 
-            String saleExpr = "(ISNULL(a.AMT, 0) - ISNULL(a.BONUSUSE, 0) - ISNULL(a.SALEAMT, 0))";
+            String saleExpr = "(IFNULL(a.AMT, 0) - IFNULL(a.BONUSUSE, 0) - IFNULL(a.SALEAMT, 0))";
             String isNew    = "m.prdate = a.CHDATE";
             // 가입일이 비어 있으면 아주 옛날(20000101)로 보고 재방문에서 빠지게 함
-            String passDays = "DATEDIFF(day, IF ISNULL(m.prdate, '') = '' THEN '20000101' ELSE m.prdate ENDIF, a.CHDATE)";
+            String passDays = "DATEDIFF(a.CHDATE, CASE WHEN IFNULL(m.prdate, '') = '' THEN '20000101' ELSE m.prdate END)";
 
             String sql =
                 "SELECT t.PRUSER," +
@@ -103,18 +103,18 @@ public class ar306_Controller {
                 "       SUM(t.REVISITAMT) AS REVISITAMT" +   // 재방문금액
                 "  FROM ( SELECT a.PRUSER," +
                 "                " + saleExpr + " AS MCAMT," +
-                "                ISNULL(a.CASHAMT, 0) AS CASH," +
-                "                ISNULL(a.CARDAMT, 0) AS CARD," +
-                "                ISNULL(a.SALEAMT, 0) AS DISC," +
-                "                ISNULL(a.INAMT, 0)   AS INAMT," +
-                "                ISNULL(a.BONUSUSE, 0) + ISNULL(a.SAEUNAMT, 0) AS POINT," +
-                "                (SELECT ISNULL(SUM(d.QTY), 0) FROM MC20_DTL d WHERE d.MC20KEY = a.MC20KEY) AS QTY," +
+                "                IFNULL(a.CASHAMT, 0) AS CASH," +
+                "                IFNULL(a.CARDAMT, 0) AS CARD," +
+                "                IFNULL(a.SALEAMT, 0) AS DISC," +
+                "                IFNULL(a.INAMT, 0)   AS INAMT," +
+                "                IFNULL(a.BONUSUSE, 0) + IFNULL(a.SAEUNAMT, 0) AS POINT," +
+                "                (SELECT IFNULL(SUM(d.QTY), 0) FROM MC20_DTL d WHERE d.MC20KEY = a.MC20KEY) AS QTY," +
                 "                a.MEMNO," +
-                "                IF " + isNew + " THEN ISNULL(a.VISITCNT, 0) ELSE 0 ENDIF AS NEWMEM," +
-                "                IF " + isNew + " THEN " + saleExpr + " ELSE 0 ENDIF AS NEWAMT," +
-                "                IF " + passDays + " < " + revisitDays + " THEN ISNULL(a.VISITCNT, 0) ELSE 0 ENDIF AS REVISIT," +
-                "                IF " + passDays + " < " + revisitDays + " THEN " + saleExpr + " ELSE 0 ENDIF AS REVISITAMT" +
-                "           FROM MC20_MST a, member m" +
+                "                CASE WHEN " + isNew + " THEN IFNULL(a.VISITCNT, 0) ELSE 0 END AS NEWMEM," +
+                "                CASE WHEN " + isNew + " THEN " + saleExpr + " ELSE 0 END AS NEWAMT," +
+                "                CASE WHEN " + passDays + " < " + revisitDays + " THEN IFNULL(a.VISITCNT, 0) ELSE 0 END AS REVISIT," +
+                "                CASE WHEN " + passDays + " < " + revisitDays + " THEN " + saleExpr + " ELSE 0 END AS REVISITAMT" +
+                "           FROM MC20_MST a, `member` m" +
                 "          WHERE m.memno = a.MEMNO" +
                 "            AND a.CHDATE BETWEEN :f AND :t" +
                 "            AND a.SHOPNO = :shop" +             // 로그인 매장만

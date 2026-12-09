@@ -89,7 +89,7 @@ public class ar602_Controller {
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shop).addValue("f", f).addValue("t", t).addValue("rv", revisitDays);
 
-            String sale = "(ISNULL(a.amt, 0) - ISNULL(a.saleamt, 0) - ISNULL(a.bonususe, 0))";
+            String sale = "(IFNULL(a.amt, 0) - IFNULL(a.saleamt, 0) - IFNULL(a.bonususe, 0))";
             String mcWhere = " a.shopno = :shop AND a.kind = '매출' AND a.chdate BETWEEN :f AND :t";
 
             String sql =
@@ -103,9 +103,9 @@ public class ar602_Controller {
                 // 1) 매출
                 "        SELECT a.chdate AS ymd, 0 AS inamt," +
                 "               SUM(" + sale + ") AS mcamt," +
-                "               SUM(ISNULL(a.cashamt, 0)) AS mccash," +
-                "               SUM(ISNULL(a.cardamt, 0)) AS mccard," +
-                "               SUM(ISNULL(a.saleamt, 0) + ISNULL(a.saeunamt, 0) + ISNULL(a.bonususe, 0)) AS mcsale," +
+                "               SUM(IFNULL(a.cashamt, 0)) AS mccash," +
+                "               SUM(IFNULL(a.cardamt, 0)) AS mccard," +
+                "               SUM(IFNULL(a.saleamt, 0) + IFNULL(a.saeunamt, 0) + IFNULL(a.bonususe, 0)) AS mcsale," +
                 "               0 AS visicnt, 0 AS miamt, 0 AS micash, 0 AS misale," +
                 "               0 AS newmember, 0 AS newmemberamt, 0 AS revisitmem, 0 AS revisitmemamt" +
                 "          FROM mc20_mst a" +
@@ -117,26 +117,26 @@ public class ar602_Controller {
                 "          FROM ( SELECT a.chdate AS mcdate, a.memno" +
                 "                   FROM mc20_mst a" +
                 "                  WHERE" + mcWhere +
-                "                    AND ISNULL(a.cardno, '') = ''" +
+                "                    AND IFNULL(a.cardno, '') = ''" +
                 "                    AND SUBSTRING(a.memno, 7, 6) <> '999999'" +
                 "                  GROUP BY a.chdate, a.memno" +
                 "                 UNION ALL" +
                 "                 SELECT a.chdate, a.memno" +
                 "                   FROM mc20_mst a" +
                 "                  WHERE" + mcWhere +
-                "                    AND ISNULL(a.cardno, '') = ''" +
+                "                    AND IFNULL(a.cardno, '') = ''" +
                 "                    AND SUBSTRING(a.memno, 7, 6) = '999999' ) tm" +
                 "         GROUP BY tm.mcdate" +
                 "        UNION ALL" +
                 // 3) 원가 (판매 상세의 입고가 × 수량)
-                "        SELECT a.chdate, SUM(ISNULL(d.inprice, 0) * ISNULL(d.qty, 0)), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0" +
+                "        SELECT a.chdate, SUM(IFNULL(d.inprice, 0) * IFNULL(d.qty, 0)), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0" +
                 "          FROM mc20_mst a JOIN mc20_dtl d ON a.mc20key = d.mc20key" +
                 "         WHERE" + mcWhere +
                 "         GROUP BY a.chdate" +
                 "        UNION ALL" +
                 // 4) 매입
                 "        SELECT b.ipdate, 0, 0, 0, 0, 0, 0," +
-                "               SUM(ISNULL(b.amt, 0)), SUM(ISNULL(b.cashamt, 0)), SUM(ISNULL(b.saleamt, 0))," +
+                "               SUM(IFNULL(b.amt, 0)), SUM(IFNULL(b.cashamt, 0)), SUM(IFNULL(b.saleamt, 0))," +
                 "               0, 0, 0, 0" +
                 "          FROM ip01_mst b" +
                 "         WHERE b.shopno = :shop AND b.ipdate BETWEEN :f AND :t" +
@@ -145,7 +145,7 @@ public class ar602_Controller {
                 // 5) 신규 : 가입일 = 판매일 인 회원 수 (하루 한 번)
                 "        SELECT nm.ymd, 0, 0, 0, 0, 0, 0, 0, 0, 0, COUNT(*), 0, 0, 0" +
                 "          FROM ( SELECT a.chdate AS ymd, a.memno" +
-                "                   FROM mc20_mst a JOIN member m ON a.memno = m.memno" +
+                "                   FROM mc20_mst a JOIN `member` m ON a.memno = m.memno" +
                 "                  WHERE" + mcWhere +
                 "                    AND m.prdate = a.chdate" +
                 "                  GROUP BY a.chdate, a.memno ) nm" +
@@ -153,19 +153,19 @@ public class ar602_Controller {
                 "        UNION ALL" +
                 // 6) 신규매출 : 기간 안에 가입한 회원의 매출
                 "        SELECT a.chdate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, SUM(" + sale + "), 0, 0" +
-                "          FROM mc20_mst a JOIN member m ON a.memno = m.memno" +
+                "          FROM mc20_mst a JOIN `member` m ON a.memno = m.memno" +
                 "         WHERE" + mcWhere +
                 "           AND m.prdate BETWEEN :f AND :t" +
                 "         GROUP BY a.chdate" +
                 "        UNION ALL" +
                 // 7) 재방문 : 가입 다음 날부터 재방문일 안의 거래
                 "        SELECT a.chdate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, COUNT(*), SUM(" + sale + ")" +
-                "          FROM mc20_mst a JOIN member m ON a.memno = m.memno" +
+                "          FROM mc20_mst a JOIN `member` m ON a.memno = m.memno" +
                 "         WHERE" + mcWhere +
                 // 가입일(prdate)은 빈칸·잘못된 값이 있을 수 있어 날짜로 바꾸지 않고 문자열로 비교
                 //   판매일 - 재방문일 <= 가입일 < 판매일   (= 가입 다음 날부터 재방문일 안)
                 "           AND m.prdate <  a.chdate" +
-                "           AND m.prdate >= DATEFORMAT(DATEADD(day, -:rv, a.chdate), 'yyyymmdd')" +
+                "           AND m.prdate >= DATE_FORMAT(DATE_SUB(a.chdate, INTERVAL :rv DAY), '%Y%m%d')" +
                 "         GROUP BY a.chdate" +
                 "       ) v" +
                 " GROUP BY SUBSTRING(v.ymd, 1, 6)" +

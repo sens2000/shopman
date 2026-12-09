@@ -126,8 +126,8 @@ public class ar002_Controller {
     /** 목록 순서 : 매장번호 → 직위(메니져 · 일반 · 알바 · 그 밖) → 등급(높은 순) → 성명 */
     private static final String LIST_ORDER =
         " ORDER BY shopno," +
-        "          CASE ISNULL(position, '') WHEN '메니져' THEN 1 WHEN '일반' THEN 2 WHEN '알바' THEN 3 ELSE 4 END," +
-        "          ISNULL(grade, 0) DESC, name";
+        "          CASE IFNULL(position, '') WHEN '메니져' THEN 1 WHEN '일반' THEN 2 WHEN '알바' THEN 3 ELSE 4 END," +
+        "          IFNULL(grade, 0) DESC, name";
 
     /** 목록·저장 후 돌려줄 한 줄 (비밀번호 제외) */
     private static final String LIST_SQL =

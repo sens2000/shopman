@@ -77,24 +77,24 @@ public class ar202_Controller {
             if (!f.matches("\\d{8}") || !t.matches("\\d{8}")) throw new IllegalArgumentException("기간을 확인하세요.");
             if (f.compareTo(t) > 0) throw new IllegalArgumentException("시작일이 종료일보다 늦습니다.");
 
-            String endMibul = "(ISNULL(c.mibulamt, 0) - ISNULL(t.addmisu, 0))";   // 기간 말 미지급
+            String endMibul = "(IFNULL(c.mibulamt, 0) - IFNULL(t.addmisu, 0))";   // 기간 말 미지급
 
             StringBuilder sql = new StringBuilder(
                 "SELECT c.custcd, c.custname, c.telno," +
-                "       " + endMibul + " - ISNULL(t.amt, 0) + ISNULL(t.cash, 0) + ISNULL(t.sale, 0) AS EWOL," +  // 이월
-                "       ISNULL(t.amt, 0)  AS AMT," +       // 입고
-                "       ISNULL(t.cash, 0) AS CASH," +      // 현금
-                "       ISNULL(t.sale, 0) AS SALE," +      // 할인
+                "       " + endMibul + " - IFNULL(t.amt, 0) + IFNULL(t.cash, 0) + IFNULL(t.sale, 0) AS EWOL," +  // 이월
+                "       IFNULL(t.amt, 0)  AS AMT," +       // 입고
+                "       IFNULL(t.cash, 0) AS CASH," +      // 현금
+                "       IFNULL(t.sale, 0) AS SALE," +      // 할인
                 "       " + endMibul + " AS MIBUL" +       // 미지급금 (기간 말)
                 "  FROM CUST_MST c" +
                 "       LEFT OUTER JOIN" +
                 "       ( SELECT custcd," +
-                "                SUM(IF ipdate <= :t THEN ISNULL(amt, 0)     ELSE 0 ENDIF) AS amt," +
-                "                SUM(IF ipdate <= :t THEN ISNULL(cashamt, 0) ELSE 0 ENDIF) AS cash," +
-                "                SUM(IF ipdate <= :t THEN ISNULL(saleamt, 0) ELSE 0 ENDIF) AS sale," +
-                "                SUM(IF ipdate >  :t" +
-                "                       THEN ISNULL(amt, 0) - ISNULL(cashamt, 0) - ISNULL(saleamt, 0)" +
-                "                       ELSE 0 ENDIF) AS addmisu" +              // 기간 이후 증가분
+                "                SUM(CASE WHEN ipdate <= :t THEN IFNULL(amt, 0)     ELSE 0 END) AS amt," +
+                "                SUM(CASE WHEN ipdate <= :t THEN IFNULL(cashamt, 0) ELSE 0 END) AS cash," +
+                "                SUM(CASE WHEN ipdate <= :t THEN IFNULL(saleamt, 0) ELSE 0 END) AS sale," +
+                "                SUM(CASE WHEN ipdate >  :t" +
+                "                       THEN IFNULL(amt, 0) - IFNULL(cashamt, 0) - IFNULL(saleamt, 0)" +
+                "                       ELSE 0 END) AS addmisu" +              // 기간 이후 증가분
                 "           FROM IP01_MST" +
                 "          WHERE shopno = :shop" +
                 "            AND ipdate >= :f" +                                  // 기간 시작일부터 오늘까지
@@ -108,7 +108,7 @@ public class ar202_Controller {
                 p.addValue("custname", "%" + custname.trim() + "%");
             }
             // 기본 : 기간 중 거래가 있는 거래처만, 'Y' 면 기간 말 미지급이 남은 거래처도 포함
-            sql.append(" AND ( ISNULL(t.amt, 0) <> 0 OR ISNULL(t.cash, 0) <> 0 OR ISNULL(t.sale, 0) <> 0");
+            sql.append(" AND ( IFNULL(t.amt, 0) <> 0 OR IFNULL(t.cash, 0) <> 0 OR IFNULL(t.sale, 0) <> 0");
             if ("Y".equalsIgnoreCase(all)) sql.append(" OR ").append(endMibul).append(" <> 0");
             sql.append(" )");
             sql.append(" ORDER BY c.custname");

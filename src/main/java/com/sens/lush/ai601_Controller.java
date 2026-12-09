@@ -121,7 +121,7 @@ public class ai601_Controller {
             like(sql, p, "j.makecust", "makecust", makecust);
             like(sql, p, "j.brand",    "brand",    brand);
             like(sql, p, "j.jepmnm",   "jepmnm",   jepmnm);
-            sql.append(" ORDER BY j.makecust, j.brand, j.jepmnm");
+            sql.append(" ORDER BY j.makecust, j.brand, j.jepmnm LIMIT " + (PRODUCT_MAX + 1));
 
             List<Map<String, Object>> list = jdbc.query(sql.toString(), p, limit(PRODUCT_ROW, PRODUCT_MAX + 1));
             boolean more = list.size() > PRODUCT_MAX;
@@ -135,7 +135,7 @@ public class ai601_Controller {
     /** 제품 + 지금까지 입력한 실사 수량 합계 / 입력 건수 */
     private static final String PRODUCT_SQL =
         "SELECT j.jepmkey, j.jepmcd, j.makecust, j.brand, j.jepmnm," +
-        "       ISNULL(j.inprice, 0) AS INPRICE, ISNULL(j.jego, 0) AS JEGO," +
+        "       IFNULL(j.inprice, 0) AS INPRICE, IFNULL(j.jego, 0) AS JEGO," +
         "       ( SELECT SUM(r.jego) FROM real_jego r WHERE r.shopno = :shop AND r.jepmkey = j.jepmkey ) AS REALQTY," +
         "       ( SELECT COUNT(*)    FROM real_jego r WHERE r.shopno = :shop AND r.jepmkey = j.jepmkey ) AS CNT" +
         "  FROM shop_jepm_mst j";
@@ -166,15 +166,15 @@ public class ai601_Controller {
         try {
             String sql =
                 "SELECT j.jepmkey, j.jepmcd, j.makecust, j.brand, j.jepmnm," +
-                "       ISNULL(j.inprice, 0) AS INPRICE, ISNULL(j.jego, 0) AS JEGO," +
-                "       r.qty AS REALQTY, ISNULL(r.cnt, 0) AS CNT, r.lasttime" +
+                "       IFNULL(j.inprice, 0) AS INPRICE, IFNULL(j.jego, 0) AS JEGO," +
+                "       r.qty AS REALQTY, IFNULL(r.cnt, 0) AS CNT, r.lasttime" +
                 "  FROM shop_jepm_mst j" +
                 "  LEFT OUTER JOIN ( SELECT jepmkey, SUM(jego) AS qty, COUNT(*) AS cnt, MAX(prdatetime) AS lasttime" +
                 "                      FROM real_jego WHERE shopno = :shop GROUP BY jepmkey ) r" +
                 "    ON r.jepmkey = j.jepmkey" +
                 " WHERE j.shopno = :shop" +
                 "   AND ( r.jepmkey IS NOT NULL OR ( j.sys = 'N' AND j.jego <> 0 ) )" +
-                " ORDER BY j.makecust, j.brand, j.jepmnm";
+                " ORDER BY j.makecust, j.brand, j.jepmnm LIMIT " + (LIST_MAX + 1);
             List<Map<String, Object>> list = jdbc.query(sql, new MapSqlParameterSource("shop", shopNo(session)),
                 limit(new RowMapper<Map<String, Object>>() {
                     public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
@@ -216,10 +216,10 @@ public class ai601_Controller {
     public Map<String, Object> recent(HttpSession session) {
         try {
             return ok(jdbc.query(
-                "SELECT r.jepmkey, r.jepmcd, r.jego, r.prdatetime, ISNULL(j.jepmnm, '') AS jepmnm" +
+                "SELECT r.jepmkey, r.jepmcd, r.jego, r.prdatetime, IFNULL(j.jepmnm, '') AS jepmnm" +
                 "  FROM real_jego r" +
                 "  LEFT OUTER JOIN shop_jepm_mst j ON j.shopno = r.shopno AND j.jepmkey = r.jepmkey" +
-                " WHERE r.shopno = :shop ORDER BY r.prdatetime DESC",
+                " WHERE r.shopno = :shop ORDER BY r.prdatetime DESC LIMIT " + RECENT_MAX,
                 new MapSqlParameterSource("shop", shopNo(session)), limit(ENTRY_ROW, RECENT_MAX)));
         } catch (Exception e) {
             return fail(e);
@@ -312,7 +312,7 @@ public class ai601_Controller {
         // 1) 조사한 제품별 실사 합계와 전산재고 → 차이
         MapSqlParameterSource sp = new MapSqlParameterSource("shop", shop);
         List<Map<String, Object>> lines = t.query(
-            "SELECT j.jepmkey, j.jepmcd, j.jepmnm, ISNULL(j.inprice, 0) AS INPRICE, ISNULL(j.jego, 0) AS JEGO, r.qty AS REALQTY" +
+            "SELECT j.jepmkey, j.jepmcd, j.jepmnm, IFNULL(j.inprice, 0) AS INPRICE, IFNULL(j.jego, 0) AS JEGO, r.qty AS REALQTY" +
             "  FROM ( SELECT jepmkey, SUM(jego) AS qty FROM real_jego WHERE shopno = :shop GROUP BY jepmkey ) r" +
             "  JOIN shop_jepm_mst j ON j.shopno = :shop AND j.jepmkey = r.jepmkey" +
             " ORDER BY j.makecust, j.brand, j.jepmnm", sp,
@@ -366,7 +366,7 @@ public class ai601_Controller {
     private Map<String, Object> doReset(NamedParameterJdbcTemplate t, String shop) {
         MapSqlParameterSource sp = new MapSqlParameterSource("shop", shop);
         List<Map<String, Object>> lines = t.query(
-            "SELECT j.jepmkey, j.jepmcd, j.jepmnm, ISNULL(j.inprice, 0) AS INPRICE, j.jego AS JEGO" +
+            "SELECT j.jepmkey, j.jepmcd, j.jepmnm, IFNULL(j.inprice, 0) AS INPRICE, j.jego AS JEGO" +
             "  FROM shop_jepm_mst j WHERE j.shopno = :shop AND j.jego <> 0" +
             " ORDER BY j.makecust, j.brand, j.jepmnm", sp,
             new RowMapper<Map<String, Object>>() {
@@ -399,7 +399,7 @@ public class ai601_Controller {
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shopNo(session)).addValue("f", f).addValue("t", t);
             return ok(jdbc.query(
-                "SELECT a.mc27key, a.cjpno, a.chdate, ISNULL(a.amt, 0) AS AMT, a.remk, a.prdate, a.cgubun" +
+                "SELECT a.mc27key, a.cjpno, a.chdate, IFNULL(a.amt, 0) AS AMT, a.remk, a.prdate, a.cgubun" +
                 "  FROM mc27_mst a" +
                 " WHERE a.shopno = :shop AND a.chdate BETWEEN :f AND :t" +
                 " ORDER BY a.chdate DESC, a.cjpno DESC", p,
@@ -428,7 +428,7 @@ public class ai601_Controller {
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shopNo(session)).addValue("mkey", mc27key.trim());
             return ok(jdbc.query(
-                "SELECT d.seq, d.jepmcd, d.jepmnm, ISNULL(d.qty, 0) AS QTY" +
+                "SELECT d.seq, d.jepmcd, d.jepmnm, IFNULL(d.qty, 0) AS QTY" +
                 "  FROM mc27_dtl d" +
                 " WHERE d.mc27key = :mkey AND d.shopno = :shop" +
                 " ORDER BY d.seq", p,
@@ -469,10 +469,10 @@ public class ai601_Controller {
                         // 제품별 수량 합계만큼 재고에 더함 (같은 제품이 여러 줄이어도 한 번에)
                         restored = t.update(
                             "UPDATE shop_jepm_mst" +
-                            "   SET jego = ISNULL(jego, 0) + ( SELECT SUM(ISNULL(d.qty, 0)) FROM mc27_dtl d" +
+                            "   SET jego = IFNULL(jego, 0) + ( SELECT SUM(IFNULL(d.qty, 0)) FROM mc27_dtl d" +
                             "                                   WHERE d.mc27key = :mkey AND d.jepmkey = shop_jepm_mst.jepmkey )" +
                             " WHERE shopno = :shop" +
-                            "   AND jepmkey IN ( SELECT d.jepmkey FROM mc27_dtl d WHERE d.mc27key = :mkey AND ISNULL(d.qty, 0) <> 0 )", p);
+                            "   AND jepmkey IN ( SELECT d.jepmkey FROM mc27_dtl d WHERE d.mc27key = :mkey AND IFNULL(d.qty, 0) <> 0 )", p);
                     }
                     int dtl = t.update("DELETE FROM mc27_dtl WHERE mc27key = :mkey", p);
                     t.update("DELETE FROM mc27_mst WHERE shopno = :shop AND mc27key = :mkey", p);
@@ -563,8 +563,7 @@ public class ai601_Controller {
     }
 
     // ------------------------------------------------------------------
-    // 트랜잭션 — jConnect 는 setAutoCommit(false) 에서 JZ0SJ 오류가 나므로
-    //   연결 하나를 잡고 BEGIN TRANSACTION / COMMIT / ROLLBACK 을 SQL 로 직접 실행
+    // 트랜잭션 — MySQL : 연결 하나를 잡고 setAutoCommit(false) → commit / rollback
     // ------------------------------------------------------------------
     private interface Work { Map<String, Object> run(NamedParameterJdbcTemplate t); }
 
@@ -574,14 +573,17 @@ public class ai601_Controller {
                 JdbcTemplate one = new JdbcTemplate(new SingleConnectionDataSource(con, true));
                 one.setExceptionTranslator(new SQLStateSQLExceptionTranslator());
                 NamedParameterJdbcTemplate t = new NamedParameterJdbcTemplate(one);
-                one.execute("BEGIN TRANSACTION");
+                boolean auto = con.getAutoCommit();
+                con.setAutoCommit(false);
                 try {
                     Map<String, Object> res = work.run(t);
-                    one.execute("COMMIT");
+                    con.commit();
                     return res;
                 } catch (RuntimeException e) {
-                    try { one.execute("ROLLBACK"); } catch (Exception ignore) { logger.error("ai601 rollback error", ignore); }
+                    try { con.rollback(); } catch (Exception ignore) { logger.error("ai601 rollback error", ignore); }
                     throw e;
+                } finally {
+                    con.setAutoCommit(auto);
                 }
             }
         });

@@ -76,8 +76,8 @@ public class ar304_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             // 사용 중인 직원 먼저
             r.put("staff", jdbc.query(
-                "SELECT name FROM user_info WHERE shopno = :shop AND ISNULL(name, '') <> ''" +
-                " ORDER BY CASE WHEN ISNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p, one));
+                "SELECT name FROM user_info WHERE shopno = :shop AND IFNULL(name, '') <> ''" +
+                " ORDER BY CASE WHEN IFNULL(chk, 'Y') = 'Y' THEN 0 ELSE 1 END, name", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -101,11 +101,11 @@ public class ar304_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT SUBSTRING(m.prdate, 1, 6) AS YYMM," +
-                "       ISNULL(SUM(ISNULL(a.INAMT, 0)), 0) AS INAMT," +                                       // 원가
-                "       ISNULL(SUM(ISNULL(a.AMT, 0) - ISNULL(a.SALEAMT, 0) - ISNULL(a.BONUSUSE, 0)), 0) AS SALEAMT," +  // 판매
-                "       ISNULL(SUM(ISNULL(a.VISITCNT, 0)), 0) AS VISITCNT," +                                 // 방문수
-                "       SUM(IF m.prdate = a.CHDATE THEN 1 ELSE 0 ENDIF) AS NEWMEMBER" +                        // 등록수
-                "  FROM member m, MC20_MST a" +
+                "       IFNULL(SUM(IFNULL(a.INAMT, 0)), 0) AS INAMT," +                                       // 원가
+                "       IFNULL(SUM(IFNULL(a.AMT, 0) - IFNULL(a.SALEAMT, 0) - IFNULL(a.BONUSUSE, 0)), 0) AS SALEAMT," +  // 판매
+                "       IFNULL(SUM(IFNULL(a.VISITCNT, 0)), 0) AS VISITCNT," +                                 // 방문수
+                "       SUM(CASE WHEN m.prdate = a.CHDATE THEN 1 ELSE 0 END) AS NEWMEMBER" +                        // 등록수
+                "  FROM `member` m, MC20_MST a" +
                 " WHERE a.MEMNO = m.memno" +
                 "   AND a.KIND = '매출'" +
                 "   AND a.SHOPNO = :shop" +                     // 로그인 매장만

@@ -74,10 +74,10 @@ public class ar401_Controller {
         try {
             StringBuilder sql = new StringBuilder(
                 "SELECT jepmcd, makecust, brand, jepmnm," +
-                "       ISNULL(price, 0)     AS PRICE," +       // 정가
-                "       ISNULL(inprice, 0)   AS INPRICE," +     // 입고가
-                "       ISNULL(saleprice, 0) AS SALEPRICE," +   // 판매가
-                "       ISNULL(jego, 0)      AS JEGO," +        // 재고
+                "       IFNULL(price, 0)     AS PRICE," +       // 정가
+                "       IFNULL(inprice, 0)   AS INPRICE," +     // 입고가
+                "       IFNULL(saleprice, 0) AS SALEPRICE," +   // 판매가
+                "       IFNULL(jego, 0)      AS JEGO," +        // 재고
                 "       remk" +                                 // 비고
                 "  FROM SHOP_JEPM_MST" +
                 " WHERE sys = 'N'" +
@@ -88,7 +88,7 @@ public class ar401_Controller {
             like(sql, p, "makecust", makecust);
             like(sql, p, "brand",    brand);
             like(sql, p, "jepmnm",   jepmnm);
-            if ("Y".equalsIgnoreCase(stock)) sql.append(" AND ISNULL(jego, 0) <> 0");
+            if ("Y".equalsIgnoreCase(stock)) sql.append(" AND IFNULL(jego, 0) <> 0");
 
             sql.append(" ORDER BY makecust, brand, jepmnm");
 

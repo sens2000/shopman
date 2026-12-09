@@ -178,9 +178,9 @@ public class ai206_Controller {
                 .addValue("shop", shopNo(session))
                 .addValue("kw", "%" + keyword.replace("-", "").trim() + "%");
             return ok(jdbc.query(
-                "SELECT TOP 20 memno, name, handno FROM member " +
+                "SELECT memno, name, handno FROM `member` " +
                 " WHERE shopno = :shop AND (name LIKE :kw OR REPLACE(handno,'-','') LIKE :kw) " +
-                " ORDER BY name", p,
+                " ORDER BY name LIMIT 20", p,
                 new RowMapper<Map<String, Object>>() {
                     public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
                         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -409,7 +409,7 @@ public class ai206_Controller {
         "       s.menu_id, s.jepmcd, s.jepmnm, s.saleprice, s.skiner, s.gubun, s.memo, s.remk," +
         "       s.skintime, s.alim_yn, s.alim_dt" +
         "  FROM skin_mst s" +
-        "  LEFT OUTER JOIN member m ON m.memno = s.memno";
+        "  LEFT OUTER JOIN `member` m ON m.memno = s.memno";
 
     /** DB 값(yyyymmdd, hhmm, char 공백) → 화면용(yyyy-mm-dd, HH:mm) */
     private static final RowMapper<Map<String, Object>> RSV_MAPPER = new RowMapper<Map<String, Object>>() {

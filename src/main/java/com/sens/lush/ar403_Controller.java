@@ -82,9 +82,9 @@ public class ar403_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT j.makecust, j.brand, j.jepmcd, j.jepmnm," +
-                "       ISNULL(j.price, 0)     AS PRICE," +       // 정가
-                "       ISNULL(j.inprice, 0)   AS INPRICE," +     // 매입가
-                "       ISNULL(j.saleprice, 0) AS SALEPRICE," +   // 판매가
+                "       IFNULL(j.price, 0)     AS PRICE," +       // 정가
+                "       IFNULL(j.inprice, 0)   AS INPRICE," +     // 매입가
+                "       IFNULL(j.saleprice, 0) AS SALEPRICE," +   // 판매가
                 "       SUM(t.jego - t.inqty + t.mcqty + t.etcqty + t.jikqty) AS EWOLQTY," +   // 이월
                 "       SUM(t.inqty)  AS INQTY," +      // 매입
                 "       SUM(t.inamt)  AS INAMT," +      // 매입금액
@@ -97,34 +97,34 @@ public class ar403_Controller {
                 "       JOIN" +
                 // 매입 : 기간 안 = 매입, 종료일 이후 = 재고에서 뺌
                 "       ( SELECT d.jepmkey," +
-                "                IF a.ipdate <= :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF AS inqty," +
-                "                IF a.ipdate <= :t THEN ISNULL(d.amt, 0) ELSE 0 ENDIF AS inamt," +
+                "                CASE WHEN a.ipdate <= :t THEN IFNULL(d.qty, 0) ELSE 0 END AS inqty," +
+                "                CASE WHEN a.ipdate <= :t THEN IFNULL(d.amt, 0) ELSE 0 END AS inamt," +
                 "                0 AS mcqty, 0 AS mcamt, 0 AS jikqty, 0 AS etcqty," +
-                "                IF a.ipdate >  :t THEN -ISNULL(d.qty, 0) ELSE 0 ENDIF AS jego" +
+                "                CASE WHEN a.ipdate >  :t THEN -IFNULL(d.qty, 0) ELSE 0 END AS jego" +
                 "           FROM ip01_mst a JOIN ip01_dtl d ON a.ip01key = d.ip01key" +
                 "          WHERE a.shopno = :shop AND a.kind = '매입' AND a.ipdate >= :f" +
                 "         UNION ALL" +
                 // 매출·직판 : 기간 안 = 판매/직판, 종료일 이후 = 재고에 더함
                 "         SELECT d.jepmkey, 0, 0," +
-                "                IF a.kind = '매출' AND a.chdate <= :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF," +
-                "                IF a.kind = '매출' AND a.chdate <= :t THEN ISNULL(d.amt, 0) ELSE 0 ENDIF," +
-                "                IF a.kind = '직판' AND a.chdate <= :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF," +
+                "                CASE WHEN a.kind = '매출' AND a.chdate <= :t THEN IFNULL(d.qty, 0) ELSE 0 END," +
+                "                CASE WHEN a.kind = '매출' AND a.chdate <= :t THEN IFNULL(d.amt, 0) ELSE 0 END," +
+                "                CASE WHEN a.kind = '직판' AND a.chdate <= :t THEN IFNULL(d.qty, 0) ELSE 0 END," +
                 "                0," +
-                "                IF a.chdate > :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF" +
+                "                CASE WHEN a.chdate > :t THEN IFNULL(d.qty, 0) ELSE 0 END" +
                 "           FROM mc20_mst a JOIN mc20_dtl d ON a.mc20key = d.mc20key" +
                 "          WHERE a.shopno = :shop AND a.kind IN ('매출', '직판') AND a.chdate >= :f" +
                 "         UNION ALL" +
                 // 기타출고(MC27) : 기간 안 = 기타, 종료일 이후 = 재고에 더함
                 "         SELECT d.jepmkey, 0, 0, 0, 0, 0," +
-                "                IF a.chdate <= :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF," +
-                "                IF a.chdate >  :t THEN ISNULL(d.qty, 0) ELSE 0 ENDIF" +
+                "                CASE WHEN a.chdate <= :t THEN IFNULL(d.qty, 0) ELSE 0 END," +
+                "                CASE WHEN a.chdate >  :t THEN IFNULL(d.qty, 0) ELSE 0 END" +
                 "           FROM mc27_mst a JOIN mc27_dtl d ON a.mc27key = d.mc27key" +
                 "          WHERE a.shopno = :shop AND a.chdate >= :f" +
                 "         UNION ALL" +
                 // 현재 재고
-                "         SELECT jepmkey, 0, 0, 0, 0, 0, 0, ISNULL(jego, 0)" +
+                "         SELECT jepmkey, 0, 0, 0, 0, 0, 0, IFNULL(jego, 0)" +
                 "           FROM SHOP_JEPM_MST" +
-                "          WHERE shopno = :shop AND ISNULL(jego, 0) <> 0" +
+                "          WHERE shopno = :shop AND IFNULL(jego, 0) <> 0" +
                 "       ) t ON t.jepmkey = j.jepmkey" +
                 " WHERE j.shopno = :shop" +
                 "   AND j.sys = 'N'");

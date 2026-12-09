@@ -79,7 +79,7 @@ public class ar305_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             r.put("grades", jdbc.query(
                 "SELECT DISTINCT TRIM(CODENM) FROM CODE_MST WHERE CODEGU = '등급' AND SHOPNO = :shop" +
-                " AND ISNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
+                " AND IFNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -114,16 +114,16 @@ public class ar305_Controller {
             String f = months.get(0) + "01";
             String t = b + "31";            // CHDATE 는 문자 yyyyMMdd 라 31 로 두면 말일까지 포함
 
-            String amtExpr = "(ISNULL(a.AMT, 0) - ISNULL(a.SALEAMT, 0) - ISNULL(a.BONUSUSE, 0))";
-            StringBuilder sql = new StringBuilder("SELECT m.manager, m.memno, m.name, m.member, m.handno");
+            String amtExpr = "(IFNULL(a.AMT, 0) - IFNULL(a.SALEAMT, 0) - IFNULL(a.BONUSUSE, 0))";
+            StringBuilder sql = new StringBuilder("SELECT m.manager, m.memno, m.name, m.`member`, m.handno");
             for (int i = 0; i < MONTHS; i++) {
                 // months 값은 위에서 만든 숫자 6자리라 그대로 넣어도 안전
-                sql.append(", ISNULL(SUM(IF SUBSTRING(a.CHDATE, 1, 6) = '").append(months.get(i))
-                   .append("' THEN ").append(amtExpr).append(" ELSE 0 ENDIF), 0) AS AMT").append(i + 1);
+                sql.append(", IFNULL(SUM(CASE WHEN SUBSTRING(a.CHDATE, 1, 6) = '").append(months.get(i))
+                   .append("' THEN ").append(amtExpr).append(" ELSE 0 END), 0) AS AMT").append(i + 1);
             }
-            sql.append(", ISNULL(SUM(ISNULL(a.VISITCNT, 0)), 0) AS VISIT")
-               .append(", ISNULL(SUM(").append(amtExpr).append("), 0) AS AMT")
-               .append("  FROM member m, MC20_MST a")
+            sql.append(", IFNULL(SUM(IFNULL(a.VISITCNT, 0)), 0) AS VISIT")
+               .append(", IFNULL(SUM(").append(amtExpr).append("), 0) AS AMT")
+               .append("  FROM `member` m, MC20_MST a")
                .append(" WHERE a.MEMNO = m.memno")
                .append("   AND a.KIND = '매출'")                            // 반품도 KIND = '매출' 로 저장됨
                .append("   AND a.SHOPNO = :shop AND m.shopno = :shop")     // 로그인 매장만
@@ -134,15 +134,15 @@ public class ar305_Controller {
                 .addValue("shop", shopNo(session)).addValue("f", f).addValue("t", t);
             // 입력한 항목만 조건 추가 (비워 두면 전체)
             if (!isEmpty(manager)) { sql.append(" AND m.manager LIKE :manager"); p.addValue("manager", "%" + manager.trim() + "%"); }
-            if (!isEmpty(grade))   { sql.append(" AND m.member = :grade");       p.addValue("grade", grade.trim()); }
+            if (!isEmpty(grade))   { sql.append(" AND m.`member` = :grade");       p.addValue("grade", grade.trim()); }
 
-            sql.append(" GROUP BY m.manager, m.memno, m.name, m.member, m.handno");
+            sql.append(" GROUP BY m.manager, m.memno, m.name, m.`member`, m.handno");
             // 기간실적·방문수 : 입력했을 때만
             List<String> having = new ArrayList<String>();
             if (!isEmpty(minAmt))   { having.add("SUM(" + amtExpr + ") >= :minAmt");          p.addValue("minAmt", toLong(minAmt, "기간실적")); }
-            if (!isEmpty(minVisit)) { having.add("SUM(ISNULL(a.VISITCNT, 0)) >= :minVisit"); p.addValue("minVisit", toLong(minVisit, "방문수")); }
+            if (!isEmpty(minVisit)) { having.add("SUM(IFNULL(a.VISITCNT, 0)) >= :minVisit"); p.addValue("minVisit", toLong(minVisit, "방문수")); }
             if (!having.isEmpty()) sql.append(" HAVING ").append(String.join(" AND ", having));
-            sql.append(" ORDER BY m.manager, m.member, m.name");          // 담당 > 등급 > 성명 (화면에서 담당별 병합)
+            sql.append(" ORDER BY m.manager, m.`member`, m.name");          // 담당 > 등급 > 성명 (화면에서 담당별 병합)
 
             List<Map<String, Object>> rows = jdbc.query(sql.toString(), p, new RowMapper<Map<String, Object>>() {
                 public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {

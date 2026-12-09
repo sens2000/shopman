@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -142,17 +141,17 @@ public class ai101_Controller {
                 .addValue("shop", shopNo(session))
                 .addValue("kw", "%" + keyword.replace("-", "").trim() + "%");
             return ok(jdbc.query(
-                "SELECT TOP 30 " + MEMBER_COLS +
-                "  FROM member " +
+                "SELECT " + MEMBER_COLS +
+                "  FROM `member` " +
                 " WHERE shopno = :shop AND (name LIKE :kw OR REPLACE(handno,'-','') LIKE :kw) " +
-                " ORDER BY name", p, MEMBER_MAPPER));
+                " ORDER BY name LIMIT 30", p, MEMBER_MAPPER));
         } catch (Exception e) {
             return fail(e);
         }
     }
 
     private static final String MEMBER_COLS =
-        "memno, name, handno, member, saleamt, bonusamt, remk, lastdate, manager, job ";
+        "memno, name, handno, `member`, saleamt, bonusamt, remk, lastdate, manager, job ";
 
     // ------------------------------------------------------------------
     // 회원 수정 (성명·전화번호·등급·담당·비고)  ※ job = 'WEB' 회원만 수정 가능 (POS 회원은 조회만)
@@ -173,7 +172,7 @@ public class ai101_Controller {
             if (isEmpty(grade)) throw new IllegalArgumentException("등급을 선택하세요.");
 
             MapSqlParameterSource k = new MapSqlParameterSource().addValue("shop", shop).addValue("memno", memno);
-            List<String> job = jdbc.query("SELECT ISNULL(job, '') AS job FROM member WHERE shopno = :shop AND memno = :memno", k,
+            List<String> job = jdbc.query("SELECT IFNULL(job, '') AS job FROM `member` WHERE shopno = :shop AND memno = :memno", k,
                 new RowMapper<String>() {
                     public String mapRow(ResultSet rs, int i) throws SQLException { return trim(rs.getString("job")); }
                 });
@@ -181,7 +180,7 @@ public class ai101_Controller {
             if (!"WEB".equals(job.get(0))) throw new IllegalArgumentException("WEB 회원만 수정할 수 있습니다. (POS 회원은 수정 불가)");
 
             jdbc.update(
-                "UPDATE member SET name = :name, handno = :handno, member = :grade, manager = :manager, remk = :remk" +
+                "UPDATE `member` SET name = :name, handno = :handno, `member` = :grade, manager = :manager, remk = :remk" +
                 " WHERE shopno = :shop AND memno = :memno",
                 new MapSqlParameterSource()
                     .addValue("name", name).addValue("handno", handno).addValue("grade", grade)
@@ -189,7 +188,7 @@ public class ai101_Controller {
                     .addValue("remk", cut(str(req.get("remk")), 100))
                     .addValue("shop", shop).addValue("memno", memno));
             logger.info("ai101 member update: " + memno + " " + name + " (by " + userId(session) + ")");
-            return ok(jdbc.query("SELECT " + MEMBER_COLS + " FROM member WHERE shopno = :shop AND memno = :memno", k, MEMBER_MAPPER).get(0));
+            return ok(jdbc.query("SELECT " + MEMBER_COLS + " FROM `member` WHERE shopno = :shop AND memno = :memno", k, MEMBER_MAPPER).get(0));
         } catch (Exception e) {
             return fail(e);
         }
@@ -228,10 +227,10 @@ public class ai101_Controller {
                 " WHERE SHOPNO = :grp AND CHK = 'Y' AND JEPMCD = :code", p, JEPM_MAPPER);
             if (list.isEmpty()) {
                 list = jdbc.query(
-                    "SELECT TOP 50 JEPMKEY, JEPMCD, BRAND, JEPMNM, PRICE, SALEPRICE FROM SHOP_JEPM_MST" +
+                    "SELECT JEPMKEY, JEPMCD, BRAND, JEPMNM, PRICE, SALEPRICE FROM SHOP_JEPM_MST" +
                     " WHERE SHOPNO = :grp AND CHK = 'Y'" +
                     "   AND (JEPMNM LIKE :kw OR BRAND LIKE :kw OR JEPMCD LIKE :kw)" +
-                    " ORDER BY BRAND, JEPMNM", p, JEPM_MAPPER);
+                    " ORDER BY BRAND, JEPMNM LIMIT 50", p, JEPM_MAPPER);
             }
             return ok(list);
         } catch (Exception e) {
@@ -276,32 +275,29 @@ public class ai101_Controller {
     }
 
     /** MC20_MST 처리일자·시간 : DB 서버 시각 기준 PRDATE(yyyymmdd), PRTIME(hhnn) */
-    private static final String PR_DATE_TIME = " DATEFORMAT(GETDATE(), 'YYYYMMDD'), DATEFORMAT(GETDATE(), 'HHNN')";
+    private static final String PR_DATE_TIME = " DATE_FORMAT(NOW(), '%Y%m%d'), DATE_FORMAT(NOW(), '%H%i')";
 
     /** 트랜잭션 안에서 할 일 */
     private interface TxWork { Map<String, Object> run(NamedParameterJdbcTemplate j); }
 
     /**
-     * jConnect + SQL Anywhere : setAutoCommit(false) 를 쓰면 jConnect 메타데이터 테이블이 없어서 오류(JZ0SJ)
-     * → 한 커넥션에서 BEGIN TRANSACTION / COMMIT / ROLLBACK 을 SQL 로 직접 실행
+     * MySQL : 한 커넥션에서 setAutoCommit(false) → commit / rollback
      */
     private Map<String, Object> inTx(final TxWork work) {
         return plain.execute(new ConnectionCallback<Map<String, Object>>() {
             public Map<String, Object> doInConnection(Connection con) throws SQLException {
                 NamedParameterJdbcTemplate one = noMeta(new NamedParameterJdbcTemplate(new SingleConnectionDataSource(con, true)));
-                Statement st = con.createStatement();
+                boolean auto = con.getAutoCommit();
+                con.setAutoCommit(false);
                 try {
-                    st.execute("BEGIN TRANSACTION");
-                    try {
-                        Map<String, Object> r = work.run(one);
-                        st.execute("COMMIT TRANSACTION");
-                        return r;
-                    } catch (RuntimeException e) {
-                        try { st.execute("ROLLBACK TRANSACTION"); } catch (SQLException ignore) { logger.error("ai101 rollback 실패", ignore); }
-                        throw e;
-                    }
+                    Map<String, Object> r = work.run(one);
+                    con.commit();
+                    return r;
+                } catch (RuntimeException e) {
+                    try { con.rollback(); } catch (SQLException ignore) { logger.error("ai101 rollback 실패", ignore); }
+                    throw e;
                 } finally {
-                    st.close();
+                    con.setAutoCommit(auto);
                 }
             }
         });
@@ -364,7 +360,7 @@ public class ai101_Controller {
         long bonusBal = 0;
         if (!isEmpty(memno)) {
             List<Map<String, Object>> mem = j.queryForList(
-                "SELECT member, bonusamt FROM member WHERE memno = :memno AND shopno = :shop",
+                "SELECT `member`, bonusamt FROM `member` WHERE memno = :memno AND shopno = :shop",
                 new MapSqlParameterSource().addValue("memno", memno).addValue("shop", shop));
             if (mem.isEmpty()) throw new IllegalArgumentException("회원을 찾을 수 없습니다. (" + memno + ")");
             Map<String, Object> m = upperKeys(mem.get(0));
@@ -450,7 +446,7 @@ public class ai101_Controller {
         // ---- 회원 누적판매 / 포인트 / 최근방문
         if (!isEmpty(memno)) {
             j.update(
-                "UPDATE member SET saleamt = saleamt + :amt, bonusamt = bonusamt - :point + :bonus, lastdate = :chdate" +
+                "UPDATE `member` SET saleamt = saleamt + :amt, bonusamt = bonusamt - :point + :bonus, lastdate = :chdate" +
                 " WHERE memno = :memno AND shopno = :shop",
                 new MapSqlParameterSource()
                     .addValue("amt", amt).addValue("point", point).addValue("bonus", bonus)
@@ -485,11 +481,11 @@ public class ai101_Controller {
                                      HttpSession session) {
         try {
             StringBuilder sql = new StringBuilder(
-                "SELECT TOP 2000 a.mc20key, a.CHDATE, a.CJPNO, a.MEMNO, m.name, m.handno," +
+                "SELECT a.mc20key, a.CHDATE, a.CJPNO, a.MEMNO, m.name, m.handno," +
                 "       a.AMT, a.CASHAMT, a.CARDAMT, a.SALEAMT, a.BONUSUSE, a.BONUSAMT, a.INAMT, a.REMK, a.PRUSER, a.KIND, a.CARDNO, a.PRTIME," +
                 "       (SELECT COUNT(*) FROM MC20_MST c WHERE c.SHOPNO = a.SHOPNO AND c.CARDNO = a.CJPNO) AS CANCELCNT" +
                 "  FROM MC20_MST a" +
-                "  LEFT OUTER JOIN member m ON m.memno = a.MEMNO AND m.shopno = a.SHOPNO" +
+                "  LEFT OUTER JOIN `member` m ON m.memno = a.MEMNO AND m.shopno = a.SHOPNO" +
                 " WHERE a.SHOPNO = :shop AND a.CHDATE BETWEEN :from AND :to");
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shopNo(session))
@@ -497,14 +493,14 @@ public class ai101_Controller {
                 .addValue("to", to.replace("-", ""));
             if (!isEmpty(kind)) {
                 // 구분으로 걸러도 취소전표(CARDNO 에 원CJPNO)는 함께 보여준다
-                sql.append(" AND (a.KIND = :kind OR ISNULL(a.CARDNO, '') <> '')");
+                sql.append(" AND (a.KIND = :kind OR IFNULL(a.CARDNO, '') <> '')");
                 p.addValue("kind", kind);
             }
             if (!isEmpty(keyword)) {
                 sql.append(" AND (m.name LIKE :kw OR REPLACE(m.handno,'-','') LIKE :kw OR a.MEMNO = :kwExact)");
                 p.addValue("kw", "%" + keyword.replace("-", "").trim() + "%").addValue("kwExact", keyword.trim());
             }
-            sql.append(" ORDER BY a.mc20key DESC");
+            sql.append(" ORDER BY a.mc20key DESC LIMIT 2000");
             return ok(jdbc.query(sql.toString(), p, new RowMapper<Map<String, Object>>() {
                 public Map<String, Object> mapRow(ResultSet rs, int i) throws SQLException {
                     String cj = trim(rs.getString("CJPNO"));
@@ -568,7 +564,7 @@ public class ai101_Controller {
         MapSqlParameterSource p = new MapSqlParameterSource()
             .addValue("shop", shop).addValue("cd", jepmcd.trim()).addValue("d", delta)
             .addValue("jepmkey", jepmkey == null ? "" : jepmkey.trim());   // SHOP_JEPM_MST.JEPMKEY
-        int cnt = j.update("UPDATE SHOP_JEGO SET JEGO = ISNULL(JEGO, 0) + :d WHERE SHOPNO = :shop AND JEPMCD = :cd", p);
+        int cnt = j.update("UPDATE SHOP_JEGO SET JEGO = IFNULL(JEGO, 0) + :d WHERE SHOPNO = :shop AND JEPMCD = :cd", p);
         if (cnt == 0) j.update("INSERT INTO SHOP_JEGO (SHOPNO, JEPMCD, JEPMKEY, JEGO) VALUES (:shop, :cd, :jepmkey, :d)", p);
     }
 
@@ -636,7 +632,7 @@ public class ai101_Controller {
         // ---- member 누적판매 / 포인트 되돌리기
         if (!isEmpty(memno)) {
             j.update(
-                "UPDATE member SET saleamt = saleamt - :amt, bonusamt = bonusamt + :point - :bonus" +
+                "UPDATE `member` SET saleamt = saleamt - :amt, bonusamt = bonusamt + :point - :bonus" +
                 " WHERE memno = :memno AND shopno = :shop",
                 new MapSqlParameterSource()
                     .addValue("amt", amt).addValue("point", point).addValue("bonus", bonus)

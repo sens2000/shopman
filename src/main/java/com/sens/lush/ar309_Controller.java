@@ -83,9 +83,9 @@ public class ar309_Controller {
             StringBuilder sql = new StringBuilder(
                 "SELECT a.CHDATE, a.REMK, a.CGUBUN, a.CJPNO, d.SEQ," +
                 "       j.jepmcd, j.makecust, j.brand, j.jepmnm," +
-                "       ISNULL(j.price, 0)   AS PRICE," +      // 정가
-                "       ISNULL(j.inprice, 0) AS INPRICE," +    // 입고가
-                "       ISNULL(d.qty, 0)     AS QTY" +         // 수량
+                "       IFNULL(j.price, 0)   AS PRICE," +      // 정가
+                "       IFNULL(j.inprice, 0) AS INPRICE," +    // 입고가
+                "       IFNULL(d.qty, 0)     AS QTY" +         // 수량
                 "  FROM MC27_MST a, MC27_DTL d, SHOP_JEPM_MST j" +
                 " WHERE a.MC27KEY = d.MC27KEY" +
                 "   AND d.JEPMKEY = j.JEPMKEY" +

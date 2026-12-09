@@ -146,7 +146,7 @@ public class m_ips01_Controller {
 
 //		    List<Map> temp = (List<Map>) list.get("data");
 		    if (listLogin.size()==0){
-			    logger.info("temp.size 0: " );
+			    logger.info("5temp.size 0: " );
 				sPage = "m_relogin";
 				res.put("result", "NO");
 				res.put("message", "아이디 또는 암호가 틀립니다.");

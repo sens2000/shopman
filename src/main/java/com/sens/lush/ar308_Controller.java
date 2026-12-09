@@ -82,7 +82,7 @@ public class ar308_Controller {
             Map<String, Object> r = new LinkedHashMap<String, Object>();
             r.put("grades", jdbc.query(
                 "SELECT DISTINCT TRIM(CODENM) FROM CODE_MST WHERE CODEGU = '등급' AND SHOPNO = :shop" +
-                " AND ISNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
+                " AND IFNULL(TRIM(CODENM), '') <> '' ORDER BY 1", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -104,7 +104,7 @@ public class ar308_Controller {
             String where;
             if (!digits.isEmpty() && digits.length() == key.replaceAll("[\\s-]", "").length()) {
                 if (digits.length() < 3) throw new IllegalArgumentException("전화번호는 3자리 이상 입력하세요.");
-                where = "REPLACE(ISNULL(handno, ''), '-', '') LIKE :q";
+                where = "REPLACE(IFNULL(handno, ''), '-', '') LIKE :q";
                 p.addValue("q", "%" + digits + "%");
             } else {
                 where = "name LIKE :q";
@@ -112,7 +112,7 @@ public class ar308_Controller {
             }
             // 최대 건수는 결과를 읽으면서 끊음 (MEMBER_MAX + 1 건까지 읽어 "더 있음" 판단)
             List<Map<String, Object>> rows = jdbc.query(
-                "SELECT memno, name, handno, member, manager FROM member" +
+                "SELECT memno, name, handno, `member`, manager FROM `member`" +
                 " WHERE shopno = :shop AND " + where +
                 " ORDER BY name, handno", p, new ResultSetExtractor<List<Map<String, Object>>>() {
                     public List<Map<String, Object>> extractData(ResultSet rs) throws SQLException {
@@ -162,13 +162,13 @@ public class ar308_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT a.CHDATE, a.PRTIME, a.PRUSER, a.CJPNO," +
-                "       m.name, m.handno, m.member," +
+                "       m.name, m.handno, m.`member`," +
                 "       j.makecust, j.brand, j.jepmnm, j.jepmcd," +
-                "       ISNULL(j.price, 0)     AS PRICE," +      // 정가
-                "       ISNULL(d.saleprice, 0) AS SALEPRICE," +  // 판매가
-                "       ISNULL(d.qty, 0)       AS QTY," +        // 수량
-                "       ISNULL(d.amt, 0)       AS AMT" +         // 금액
-                "  FROM MC20_MST a, MC20_DTL d, SHOP_JEPM_MST j, member m" +
+                "       IFNULL(j.price, 0)     AS PRICE," +      // 정가
+                "       IFNULL(d.saleprice, 0) AS SALEPRICE," +  // 판매가
+                "       IFNULL(d.qty, 0)       AS QTY," +        // 수량
+                "       IFNULL(d.amt, 0)       AS AMT" +         // 금액
+                "  FROM MC20_MST a, MC20_DTL d, SHOP_JEPM_MST j, `member` m" +
                 " WHERE a.MEMNO   = m.memno" +
                 "   AND a.CJPNO   = d.CJPNO" +
                 "   AND d.JEPMKEY = j.JEPMKEY" +
@@ -186,7 +186,7 @@ public class ar308_Controller {
             like(sql, p, "j.makecust", "makecust", makecust);
             like(sql, p, "j.brand",    "brand",    brand);
             like(sql, p, "j.jepmnm",   "jepmnm",   jepmnm);
-            if (!isEmpty(grade)) { sql.append(" AND m.member = :grade"); p.addValue("grade", grade.trim()); }
+            if (!isEmpty(grade)) { sql.append(" AND m.`member` = :grade"); p.addValue("grade", grade.trim()); }
             if (!isEmpty(memno)) { sql.append(" AND m.memno = :memno");  p.addValue("memno", memno.trim()); }
 
             sql.append(" ORDER BY a.CHDATE, a.PRTIME, a.CJPNO");
@@ -241,13 +241,13 @@ public class ar308_Controller {
 
             StringBuilder sql = new StringBuilder(
                 "SELECT a.CHDATE, a.PRTIME, a.PRUSER, a.MC20KEY, a.CJPNO," +
-                "       m.name, m.handno, m.member," +
-                "       ISNULL(a.cashamt, 0)  AS CASHAMT," +     // 현금
-                "       ISNULL(a.cardamt, 0)  AS CARDAMT," +     // 카드
-                "       ISNULL(a.saleamt, 0)  AS SALEAMT," +     // 할인
-                "       ISNULL(a.bonususe, 0) AS BONUSUSE," +    // 포인트 사용
-                "       ISNULL(a.bonusamt, 0) AS BONUSAMT" +     // 포인트 누적
-                "  FROM MC20_MST a, member m" +
+                "       m.name, m.handno, m.`member`," +
+                "       IFNULL(a.cashamt, 0)  AS CASHAMT," +     // 현금
+                "       IFNULL(a.cardamt, 0)  AS CARDAMT," +     // 카드
+                "       IFNULL(a.saleamt, 0)  AS SALEAMT," +     // 할인
+                "       IFNULL(a.bonususe, 0) AS BONUSUSE," +    // 포인트 사용
+                "       IFNULL(a.bonusamt, 0) AS BONUSAMT" +     // 포인트 누적
+                "  FROM MC20_MST a, `member` m" +
                 " WHERE a.MEMNO  = m.memno" +
                 "   AND a.SHOPNO = :shop" +                  // 로그인 매장
                 "   AND a.KIND   = '매출'" +                 // 반품도 '매출'
@@ -257,7 +257,7 @@ public class ar308_Controller {
 
             like(sql, p, "a.PRUSER",  "pruser",  pruser);
             like(sql, p, "m.manager", "manager", manager);
-            if (!isEmpty(grade)) { sql.append(" AND m.member = :grade"); p.addValue("grade", grade.trim()); }
+            if (!isEmpty(grade)) { sql.append(" AND m.`member` = :grade"); p.addValue("grade", grade.trim()); }
             if (!isEmpty(memno)) { sql.append(" AND m.memno = :memno");  p.addValue("memno", memno.trim()); }
             // 제품 조건 : 그 제품이 들어 있는 영수증만
             if (!isEmpty(makecust) || !isEmpty(brand) || !isEmpty(jepmnm)) {
@@ -306,12 +306,12 @@ public class ar308_Controller {
             MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("shop", shopNo(session)).addValue("key", mc20key.trim());
             return ok(jdbc.query(
-                "SELECT ISNULL(j.makecust, '') AS makecust, ISNULL(j.brand, '') AS brand," +
-                "       ISNULL(j.jepmnm, '') AS jepmnm, ISNULL(j.jepmcd, '') AS jepmcd," +
-                "       ISNULL(j.price, 0)     AS PRICE," +
-                "       ISNULL(d.saleprice, 0) AS SALEPRICE," +
-                "       ISNULL(d.qty, 0)       AS QTY," +
-                "       ISNULL(d.amt, 0)       AS AMT" +
+                "SELECT IFNULL(j.makecust, '') AS makecust, IFNULL(j.brand, '') AS brand," +
+                "       IFNULL(j.jepmnm, '') AS jepmnm, IFNULL(j.jepmcd, '') AS jepmcd," +
+                "       IFNULL(j.price, 0)     AS PRICE," +
+                "       IFNULL(d.saleprice, 0) AS SALEPRICE," +
+                "       IFNULL(d.qty, 0)       AS QTY," +
+                "       IFNULL(d.amt, 0)       AS AMT" +
                 "  FROM MC20_DTL d" +
                 "  LEFT OUTER JOIN SHOP_JEPM_MST j ON j.JEPMKEY = d.JEPMKEY AND j.SHOPNO = :shop" +
                 " WHERE d.MC20KEY = :key" +

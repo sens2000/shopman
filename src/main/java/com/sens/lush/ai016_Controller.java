@@ -87,7 +87,7 @@ public class ai016_Controller {
                  .addValue("cd", keyword.trim())
                  .addValue("tel", "%" + keyword.replace("-", "").trim() + "%");
             }
-            if ("Y".equals(useOnly)) sql.append(" AND ISNULL(ENDCHK, 'Y') = 'Y'");
+            if ("Y".equals(useOnly)) sql.append(" AND IFNULL(ENDCHK, 'Y') = 'Y'");
             sql.append(" ORDER BY CUSTNAME");
             return ok(jdbc.query(sql.toString(), p, CUST_MAPPER));
         } catch (Exception e) {
@@ -147,7 +147,7 @@ public class ai016_Controller {
                 logger.info("ai016 new cust: " + shop + custcd + " " + name + " (by " + userId(session) + ")");
             } else {
                 p.addValue("cd", custcd);
-                List<String> sopost = jdbc.query("SELECT ISNULL(SOPOST, '') AS SOPOST FROM CUST_MST WHERE SHOPNO = :shop AND CUSTCD = :cd", p,
+                List<String> sopost = jdbc.query("SELECT IFNULL(SOPOST, '') AS SOPOST FROM CUST_MST WHERE SHOPNO = :shop AND CUSTCD = :cd", p,
                     new RowMapper<String>() {
                         public String mapRow(ResultSet rs, int i) throws SQLException { return trim(rs.getString("SOPOST")); }
                     });

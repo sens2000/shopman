@@ -192,7 +192,7 @@ public class loginController {
 
 //		    List<Map> temp = (List<Map>) list.get("data");
 		    if (listLogin.size()==0){
-			    logger.info("temp.size 0: " );
+			    logger.info("1temp.size 0: " );
 				sPage = "relogin";
 				model.addAttribute("msg", "아이디 또는 암호가 틀립니다");
 		    }
@@ -433,7 +433,7 @@ public class loginController {
 
 //		    List<Map> temp = (List<Map>) list.get("data");
 		    if (listLogin.size()==0){
-			    logger.info("temp.size 0: " );
+			    logger.info("2temp.size 0: " );
 				sPage = "forward:/sens.jsp";
 				model.addAttribute("msg", "아이디 또는 암호가 틀립니다");
 		    }
@@ -555,7 +555,7 @@ public class loginController {
 
 //		    List<Map> temp = (List<Map>) list.get("data");
 		    if (listLogin.size()==0){
-			    logger.info("temp.size 0: " );
+			    logger.info("3temp.size 0: " );
 				sPage = "m_relogin";
 				model.addAttribute("msg", "아이디 또는 암호가 틀립니다");
 		    }
@@ -628,7 +628,7 @@ public class loginController {
 
 //		    List<Map> temp = (List<Map>) list.get("data");
 		    if (listLogin.size()==0){
-			    logger.info("temp.size 0: " );
+			    logger.info("4temp.size 0: " );
 				sPage = "m_relogin";
 				res.put("result", "NO");
 				res.put("message", "아이디 또는 암호가 틀립니다.");

@@ -139,8 +139,8 @@ public class ar408_Controller {
             // 2) 기간 내역 (입고 · 출고 · 조정)
             String sql =
                 // 입고
-                "SELECT ISNULL(c.custname, '') AS custname, a.ipdate AS procdate, '입고' AS procgubun," +
-                "       ISNULL(d.qty, 0) AS inqty, ISNULL(d.price, 0) AS inprice," +
+                "SELECT IFNULL(c.custname, '') AS custname, a.ipdate AS procdate, '입고' AS procgubun," +
+                "       IFNULL(d.qty, 0) AS inqty, IFNULL(d.price, 0) AS inprice," +
                 "       0 AS saleqty, 0 AS saleprice, 0 AS etcqty" +
                 "  FROM ip01_mst a" +
                 "       JOIN ip01_dtl d            ON a.ip01key = d.ip01key" +
@@ -149,16 +149,16 @@ public class ar408_Controller {
                 "   AND a.ipdate BETWEEN :f AND :t" +
                 " UNION ALL" +
                 // 출고 (매출·직판, 비회원 포함)
-                " SELECT TRIM(ISNULL(m.name, '비회원') + ' ' + ISNULL(m.telno, '')), a.chdate, a.kind," +
-                "       0, 0, ISNULL(d.qty, 0), ISNULL(d.saleprice, 0), 0" +
+                " SELECT TRIM(CONCAT(IFNULL(m.name, '비회원'), ' ', IFNULL(m.telno, ''))), a.chdate, a.kind," +
+                "       0, 0, IFNULL(d.qty, 0), IFNULL(d.saleprice, 0), 0" +
                 "  FROM mc20_mst a" +
                 "       JOIN mc20_dtl d          ON a.mc20key = d.mc20key" +
-                "       LEFT OUTER JOIN member m ON a.memno   = m.memno" +
+                "       LEFT OUTER JOIN `member` m ON a.memno   = m.memno" +
                 " WHERE a.shopno = :shop AND a.kind IN ('매출', '직판') AND d.jepmkey = :k" +
                 "   AND a.chdate BETWEEN :f AND :t" +
                 " UNION ALL" +
                 // 조정 (기타출고)
-                " SELECT ISNULL(a.cgubun, ''), a.chdate, '조정', 0, 0, 0, 0, ISNULL(d.qty, 0)" +
+                " SELECT IFNULL(a.cgubun, ''), a.chdate, '조정', 0, 0, 0, 0, IFNULL(d.qty, 0)" +
                 "  FROM mc27_mst a" +
                 "       JOIN mc27_dtl d ON a.mc27key = d.mc27key" +
                 " WHERE a.shopno = :shop AND d.jepmkey = :k" +
@@ -181,16 +181,15 @@ public class ar408_Controller {
 
             // 3) 종료일 이후(오늘까지) 입출고 → 기말재고 = 현재고 - 이후 입고 + 이후 출고·조정
             String moveSql =
-                "SELECT ( SELECT ISNULL(SUM(ISNULL(d.qty, 0)), 0)" +
+                "SELECT ( SELECT IFNULL(SUM(IFNULL(d.qty, 0)), 0)" +
                 "           FROM ip01_mst a JOIN ip01_dtl d ON a.ip01key = d.ip01key" +
                 "          WHERE a.shopno = :shop AND a.kind = '매입' AND d.jepmkey = :k AND a.ipdate > :t ) AS INQ," +
-                "       ( SELECT ISNULL(SUM(ISNULL(d.qty, 0)), 0)" +
+                "       ( SELECT IFNULL(SUM(IFNULL(d.qty, 0)), 0)" +
                 "           FROM mc20_mst a JOIN mc20_dtl d ON a.mc20key = d.mc20key" +
                 "          WHERE a.shopno = :shop AND a.kind IN ('매출', '직판') AND d.jepmkey = :k AND a.chdate > :t ) AS OUTQ," +
-                "       ( SELECT ISNULL(SUM(ISNULL(d.qty, 0)), 0)" +
+                "       ( SELECT IFNULL(SUM(IFNULL(d.qty, 0)), 0)" +
                 "           FROM mc27_mst a JOIN mc27_dtl d ON a.mc27key = d.mc27key" +
-                "          WHERE a.shopno = :shop AND d.jepmkey = :k AND a.chdate > :t ) AS ETCQ" +
-                "  FROM dummy";
+                "          WHERE a.shopno = :shop AND d.jepmkey = :k AND a.chdate > :t ) AS ETCQ";
             Map<String, Object> mv = jdbc.queryForMap(moveSql, p);
             long jego = ((Number) prod.get("jego")).longValue();
             long afterIn = num(mv.get("INQ")), afterOut = num(mv.get("OUTQ")), afterEtc = num(mv.get("ETCQ"));
@@ -212,10 +211,10 @@ public class ar408_Controller {
     /** 제품 정보 SELECT (WHERE 는 호출하는 쪽에서 붙임) */
     private static final String PRODUCT_SQL =
         "SELECT j.jepmkey, j.makecust, j.brand, j.jepmnm, j.jepmcd," +
-        "       ISNULL(j.price, 0)     AS PRICE," +       // 정가
-        "       ISNULL(j.inprice, 0)   AS INPRICE," +     // 입고가
-        "       ISNULL(j.saleprice, 0) AS SALEPRICE," +   // 판매가
-        "       ISNULL(j.jego, 0)      AS JEGO" +         // 현재고
+        "       IFNULL(j.price, 0)     AS PRICE," +       // 정가
+        "       IFNULL(j.inprice, 0)   AS INPRICE," +     // 입고가
+        "       IFNULL(j.saleprice, 0) AS SALEPRICE," +   // 판매가
+        "       IFNULL(j.jego, 0)      AS JEGO" +         // 현재고
         "  FROM SHOP_JEPM_MST j";
 
     private static Map<String, Object> product(ResultSet rs) throws SQLException {

@@ -78,39 +78,39 @@ public class ar404_Controller {
         try {
             // 최근 N일 시작일 (오늘 포함 N일)
             String d90 = daysAgo(89), d180 = daysAgo(179), d365 = daysAgo(364);
-            String saleQty = "ISNULL(d.qty, 0)";
+            String saleQty = "IFNULL(d.qty, 0)";
 
             StringBuilder sql = new StringBuilder(
                 "SELECT j.makecust, j.brand, j.jepmcd, j.jepmnm," +
-                "       ISNULL(j.inprice, 0) AS INPRICE," +      // 매입가
-                "       ISNULL(j.jego, 0)    AS JEGO," +         // 현재고
+                "       IFNULL(j.inprice, 0) AS INPRICE," +      // 매입가
+                "       IFNULL(j.jego, 0)    AS JEGO," +         // 현재고
                 "       s.LASTSALE, i.LASTIN," +                 // 최종판매일, 최종입고일
-                "       ISNULL(s.S90, 0)  AS S90,  ISNULL(s.S180, 0) AS S180, ISNULL(s.S365, 0) AS S365," +   // 기간 판매수량
-                "       ISNULL(i.I90, 0)  AS I90,  ISNULL(i.I180, 0) AS I180, ISNULL(i.I365, 0) AS I365" +    // 기간 입고수량
+                "       IFNULL(s.S90, 0)  AS S90,  IFNULL(s.S180, 0) AS S180, IFNULL(s.S365, 0) AS S365," +   // 기간 판매수량
+                "       IFNULL(i.I90, 0)  AS I90,  IFNULL(i.I180, 0) AS I180, IFNULL(i.I365, 0) AS I365" +    // 기간 입고수량
                 "  FROM SHOP_JEPM_MST j" +
                 "       LEFT OUTER JOIN" +
                 "       ( SELECT d.jepmkey," +
-                "                MAX(IF " + saleQty + " > 0 THEN a.chdate ELSE NULL ENDIF) AS LASTSALE," +   // 반품은 판매로 보지 않음
-                "                SUM(IF a.chdate >= :d90  THEN " + saleQty + " ELSE 0 ENDIF) AS S90," +        // 반품은 차감
-                "                SUM(IF a.chdate >= :d180 THEN " + saleQty + " ELSE 0 ENDIF) AS S180," +
-                "                SUM(IF a.chdate >= :d365 THEN " + saleQty + " ELSE 0 ENDIF) AS S365" +
+                "                MAX(CASE WHEN " + saleQty + " > 0 THEN a.chdate ELSE NULL END) AS LASTSALE," +   // 반품은 판매로 보지 않음
+                "                SUM(CASE WHEN a.chdate >= :d90  THEN " + saleQty + " ELSE 0 END) AS S90," +        // 반품은 차감
+                "                SUM(CASE WHEN a.chdate >= :d180 THEN " + saleQty + " ELSE 0 END) AS S180," +
+                "                SUM(CASE WHEN a.chdate >= :d365 THEN " + saleQty + " ELSE 0 END) AS S365" +
                 "           FROM mc20_mst a JOIN mc20_dtl d ON a.mc20key = d.mc20key" +
                 "          WHERE a.shopno = :shop" +
                 "            AND a.kind IN ('매출', '직판')" +
                 "          GROUP BY d.jepmkey ) s ON s.jepmkey = j.jepmkey" +
                 "       LEFT OUTER JOIN" +
                 "       ( SELECT d.jepmkey," +
-                "                MAX(IF ISNULL(d.qty, 0) > 0 THEN a.ipdate ELSE NULL ENDIF) AS LASTIN," +
-                "                SUM(IF a.ipdate >= :d90  THEN ISNULL(d.qty, 0) ELSE 0 ENDIF) AS I90," +
-                "                SUM(IF a.ipdate >= :d180 THEN ISNULL(d.qty, 0) ELSE 0 ENDIF) AS I180," +
-                "                SUM(IF a.ipdate >= :d365 THEN ISNULL(d.qty, 0) ELSE 0 ENDIF) AS I365" +
+                "                MAX(CASE WHEN IFNULL(d.qty, 0) > 0 THEN a.ipdate ELSE NULL END) AS LASTIN," +
+                "                SUM(CASE WHEN a.ipdate >= :d90  THEN IFNULL(d.qty, 0) ELSE 0 END) AS I90," +
+                "                SUM(CASE WHEN a.ipdate >= :d180 THEN IFNULL(d.qty, 0) ELSE 0 END) AS I180," +
+                "                SUM(CASE WHEN a.ipdate >= :d365 THEN IFNULL(d.qty, 0) ELSE 0 END) AS I365" +
                 "           FROM ip01_mst a JOIN ip01_dtl d ON a.ip01key = d.ip01key" +
                 "          WHERE a.shopno = :shop" +
                 "            AND a.kind = '매입'" +
                 "          GROUP BY d.jepmkey ) i ON i.jepmkey = j.jepmkey" +
                 " WHERE j.shopno = :shop" +
                 "   AND j.sys = 'N'" +
-                "   AND ISNULL(j.jego, 0) > 0");
+                "   AND IFNULL(j.jego, 0) > 0");
             MapSqlParameterSource p = new MapSqlParameterSource("shop", shopNo(session))
                 .addValue("d90", d90).addValue("d180", d180).addValue("d365", d365);
 

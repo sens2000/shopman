@@ -48,7 +48,7 @@ public class ai002_Controller {
     private static final String USER_ID_FIELD   = "USERID";
 
     private static final String BUSEO = "0001";
-    private static final String TODAY = "DATEFORMAT(GETDATE(), 'YYYYMMDD')";
+    private static final String TODAY = "DATE_FORMAT(NOW(), '%Y%m%d')";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -110,7 +110,7 @@ public class ai002_Controller {
                 sql.append(" AND (name LIKE :kw OR userid LIKE :kw OR REPLACE(handno, '-', '') LIKE :kw)");
                 p.addValue("kw", "%" + keyword.replace("-", "").trim() + "%");
             }
-            if ("Y".equals(useOnly)) sql.append(" AND ISNULL(chk, 'Y') = 'Y'");
+            if ("Y".equals(useOnly)) sql.append(" AND IFNULL(chk, 'Y') = 'Y'");
             sql.append(" ORDER BY shopno, code");
             return ok(jdbc.query(sql.toString(), p, USER_MAPPER));
         } catch (Exception e) {
@@ -169,7 +169,7 @@ public class ai002_Controller {
             if (isEmpty(name)) throw new IllegalArgumentException("성명을 입력하세요.");
 
             // 매장명은 user_mst 에서
-            List<String> shopname = jdbc.query("SELECT TOP 1 shopname FROM user_mst WHERE shopno = :shop",
+            List<String> shopname = jdbc.query("SELECT shopname FROM user_mst WHERE shopno = :shop LIMIT 1",
                 new MapSqlParameterSource("shop", shopno),
                 new RowMapper<String>() {
                     public String mapRow(ResultSet rs, int i) throws SQLException { return trim(rs.getString("shopname")); }

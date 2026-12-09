@@ -3,7 +3,6 @@ package com.sens.lush;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,8 +81,8 @@ public class jepm_Controller {
                 public String mapRow(ResultSet rs, int i) throws SQLException { return trim(rs.getString(1)); }
             };
             Map<String, Object> r = new LinkedHashMap<String, Object>();
-            r.put("brands", jdbc.query("SELECT DISTINCT brand FROM SHOP_JEPM_MST WHERE shopno = :shop AND ISNULL(brand, '') <> '' ORDER BY brand", p, one));
-            r.put("makers", jdbc.query("SELECT DISTINCT makecust FROM SHOP_JEPM_MST WHERE shopno = :shop AND ISNULL(makecust, '') <> '' ORDER BY makecust", p, one));
+            r.put("brands", jdbc.query("SELECT DISTINCT brand FROM SHOP_JEPM_MST WHERE shopno = :shop AND IFNULL(brand, '') <> '' ORDER BY brand", p, one));
+            r.put("makers", jdbc.query("SELECT DISTINCT makecust FROM SHOP_JEPM_MST WHERE shopno = :shop AND IFNULL(makecust, '') <> '' ORDER BY makecust", p, one));
             return ok(r);
         } catch (Exception e) {
             return fail(e);
@@ -163,21 +162,19 @@ public class jepm_Controller {
             final String user  = userId(session);
             return ok(plain.execute(new ConnectionCallback<Map<String, Object>>() {
                 public Map<String, Object> doInConnection(Connection con) throws SQLException {
-                    // ai101 과 같이 BEGIN/COMMIT/ROLLBACK 을 SQL 로 직접 (jConnect + setAutoCommit 문제)
+                    // MySQL : 한 커넥션에서 setAutoCommit(false) → commit / rollback
                     NamedParameterJdbcTemplate j = noMeta(new NamedParameterJdbcTemplate(new SingleConnectionDataSource(con, true)));
-                    Statement st = con.createStatement();
+                    boolean auto = con.getAutoCommit();
+                    con.setAutoCommit(false);
                     try {
-                        st.execute("BEGIN TRANSACTION");
-                        try {
-                            Map<String, Object> r = update ? doUpdate(j, req, group, user) : doNew(j, req, group, user);
-                            st.execute("COMMIT TRANSACTION");
-                            return r;
-                        } catch (RuntimeException e) {
-                            try { st.execute("ROLLBACK TRANSACTION"); } catch (SQLException ignore) { logger.error("jepm rollback 실패", ignore); }
-                            throw e;
-                        }
+                        Map<String, Object> r = update ? doUpdate(j, req, group, user) : doNew(j, req, group, user);
+                        con.commit();
+                        return r;
+                    } catch (RuntimeException e) {
+                        try { con.rollback(); } catch (SQLException ignore) { logger.error("jepm rollback 실패", ignore); }
+                        throw e;
                     } finally {
-                        st.close();
+                        con.setAutoCommit(auto);
                     }
                 }
             }));
@@ -223,7 +220,7 @@ public class jepm_Controller {
             "INSERT INTO SHOP_JEPM_MST (shopno, jepmkey, jepmcd, makecust, brand, jepmnm, price, inprice, saleprice," +
             "                           jpmbonus, setchk, oldbar, remk, chk, prdate, moddate) " +
             "VALUES (:shop, :key, :jepmcd, :makecust, :brand, :jepmnm, :price, :inprice, :saleprice," +
-            "        :jpmbonus, :setchk, :oldbar, :remk, 'Y', DATEFORMAT(GETDATE(),'YYYYMMDD'), DATEFORMAT(GETDATE(),'YYYYMMDD'))",
+            "        :jpmbonus, :setchk, :oldbar, :remk, 'Y', DATE_FORMAT(NOW(), '%Y%m%d'), DATE_FORMAT(NOW(), '%Y%m%d'))",
             p.addValue("shop", group).addValue("key", key));
 
         logger.info("jepm new: " + key + " " + p.getValue("jepmnm") + " price=" + p.getValue("price")
@@ -240,7 +237,7 @@ public class jepm_Controller {
         j.update(
             "UPDATE SHOP_JEPM_MST SET makecust = :makecust, brand = :brand, jepmnm = :jepmnm, price = :price, inprice = :inprice," +
             "       saleprice = :saleprice, jpmbonus = :jpmbonus, setchk = :setchk, oldbar = :oldbar, remk = :remk, chk = :chk," +
-            "       moddate = DATEFORMAT(GETDATE(),'YYYYMMDD')" +
+            "       moddate = DATE_FORMAT(NOW(), '%Y%m%d')" +
             " WHERE shopno = :shop AND jepmcd = :jepmcd",
             p.addValue("shop", group));
 
